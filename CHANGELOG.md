@@ -110,12 +110,6 @@ the release workflow promotes it into this file as part of the tag flow.
 - Autostart now runs on every web request under auto-registration, so `Server-Timing`, the run log and notifications activate with it. Opt out:
   ```dotenv
   STOPWATCH_INJECT_AUTO_REGISTER=false
-  
-  
-  
-  
-  
-  
   ```
 
 ### Fixed
