@@ -8,6 +8,27 @@ All notable changes to this project are documented here. The format is based on
 upcoming release, add it to `RELEASE_NOTES_<version>.md` at the repo root —
 the release workflow promotes it into this file as part of the tag flow.
 
+## [v0.16.1](https://github.com/SanderMuller/Stopwatch/compare/v0.16.0...v0.16.1) - 2026-12-09
+
+<!-- verified-sha: 3e57db5ff23b0f4ce4fb91a91899b79116ad62a4 -->
+
+## Fixed
+
+- Fixed a query that Laravel reports without a time (`QueryExecuted::$time` is `null`): it now counts as 0 ms, and its `durationMs` is `0.0` instead of `null`.
+
+## Changed
+
+- The Composer archive no longer ships `CHANGELOG.md` and `rendered-stopwatch.png`.
+
+## Internal
+
+- PHPStan now analyses the tests and the workbench at level max, as well as `src/`.
+- The test suite runs in random order and fails on warnings and risky tests.
+- Aligned the CI workflows and dev tooling with the shared package setup. The changelog workflow inserts release entries as text, so code blocks keep their lines.
+- Bumped `zizmorcore/zizmor-action` and a docs dependency (#15, #17, #18, #19, #22).
+
+**Full Changelog**: https://github.com/SanderMuller/Stopwatch/compare/v0.16.0...v0.16.1
+
 ## [v0.16.0](https://github.com/SanderMuller/Stopwatch/compare/v0.15.0...v0.16.0) - 2026-10-19
 
 <!-- verified-sha: 016ff00c4a2cb53d19d374b4b53fe6d9cc45c413 -->
