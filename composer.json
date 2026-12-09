@@ -92,13 +92,15 @@
             "@rector",
             "@format",
             "@phpstan-simplified",
-            "@structarmed"
+            "@structarmed",
+            "@validate-gitattributes"
         ],
         "fix-cs": "vendor/bin/pint",
         "pint": "vendor/bin/pint",
         "format": "vendor/bin/pint",
         "rector": "vendor/bin/rector process",
         "structarmed": "vendor/bin/structarmed analyze",
+        "validate-gitattributes": "vendor/bin/php-lean lint",
         "sync-ai": "vendor/bin/boost sync",
         "test": "vendor/bin/phpunit",
         "post-update-cmd": [
