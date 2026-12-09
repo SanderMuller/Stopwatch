@@ -47,6 +47,7 @@ logs
 .claude/skills/
 .config/boost/
 .github/prompts/
+/.config/boost.local.json
 # <<< boost (managed) <<<
 
 # Added by repo-init (canonical shared .gitignore lines).
