@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format is based on
 upcoming release, add it to `RELEASE_NOTES_<version>.md` at the repo root —
 the release workflow promotes it into this file as part of the tag flow.
 
+## [v0.16.2](https://github.com/SanderMuller/Stopwatch/compare/v0.16.1...v0.16.2) - 2026-12-09
+
+<!-- verified-sha: 42bce341e7f9f74458c88cad9b75b1c4573b27f0 -->
+
+## Internal
+
+- Bumped the dev dependency `boundwize/structarmed` to `^0.22`.
+- The test that checks that a run log never stores exception arguments now also proves this under a production `php.ini`.
+- A test now pins the keys of a checkpoint in `toArray()` and their order.
+- `composer qa` checks `.gitattributes` against a new `.lpv` export-ignore list.
+
+**Full Changelog**: https://github.com/SanderMuller/Stopwatch/compare/v0.16.1...v0.16.2
+
 ## [v0.16.1](https://github.com/SanderMuller/Stopwatch/compare/v0.16.0...v0.16.1) - 2026-12-09
 
 <!-- verified-sha: 3e57db5ff23b0f4ce4fb91a91899b79116ad62a4 -->
