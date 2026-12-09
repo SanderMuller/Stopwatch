@@ -42,7 +42,8 @@ final class CoreRunTest extends TestCase
     public function test_run_id_is_null_before_start_stable_within_a_run_and_new_after_start(): void
     {
         $stopwatch = Stopwatch::new(clock: new FakeClock());
-        self::assertNull($stopwatch->runId());
+        $beforeStart = $stopwatch->runId();
+        self::assertNull($beforeStart);
 
         $stopwatch->checkpoint('auto-start');
         $first = $stopwatch->runId();
@@ -57,7 +58,7 @@ final class CoreRunTest extends TestCase
 
     public function test_markdown_run_file_is_named_after_the_run_id(): void
     {
-        $dir = sys_get_temp_dir() . '/stopwatch-core-' . uniqid();
+        $dir = sys_get_temp_dir() . '/stopwatch-core-' . bin2hex(random_bytes(8));
         $store = new RunLogStore($dir);
         $stopwatch = Stopwatch::new(clock: new FakeClock());
         $stopwatch->recordRunsTo(new MarkdownRunRecorder($store, minDurationMs: null));
@@ -179,7 +180,7 @@ final class CoreRunTest extends TestCase
 
     public function test_a_throwing_listener_cannot_break_the_run(): void
     {
-        Log::spy();
+        $log = Log::spy();
         $stopwatch = Stopwatch::new(clock: new FakeClock());
         $stopwatch->addCheckpointListener(new class implements CheckpointListener {
             public function onCheckpoint(Stopwatch $stopwatch, StopwatchCheckpoint $checkpoint): void
@@ -197,7 +198,7 @@ final class CoreRunTest extends TestCase
         $stopwatch->finish();
 
         self::assertSame(['Still recorded'], array_column($stopwatch->toArray()['checkpoints'], 'label'));
-        Log::shouldHaveReceived('warning')->twice()->withArgs(static fn (string $message): bool => str_starts_with($message, 'Stopwatch checkpoint listener failed'));
+        $log->shouldHaveReceived('warning')->twice()->withArgs(static fn (string $message): bool => str_starts_with($message, 'Stopwatch checkpoint listener failed'));
     }
 
     public function test_start_before_any_run_reports_no_restart(): void

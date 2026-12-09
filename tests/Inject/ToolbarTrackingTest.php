@@ -4,9 +4,14 @@ namespace SanderMuller\Stopwatch\Tests\Inject;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use SanderMuller\Stopwatch\Stopwatch;
+use SanderMuller\Stopwatch\StopwatchCheckpoint;
 use SanderMuller\Stopwatch\Tests\TestCase;
 
+/**
+ * @phpstan-import-type CheckpointArray from StopwatchCheckpoint
+ */
 final class ToolbarTrackingTest extends TestCase
 {
     /** @var array<string, mixed> */
@@ -28,14 +33,14 @@ final class ToolbarTrackingTest extends TestCase
         ];
         $this->refreshApplication();
 
-        $this->app->make('router')->get('/toolbar-queries', static function (): string {
+        Route::get('/toolbar-queries', static function (): string {
             DB::select('SELECT 1');
             stopwatch()->checkpoint('Query');
 
             return '<html><body>hi</body></html>';
         });
 
-        $content = (string) $this->get('/toolbar-queries')->getContent();
+        $content = (string) $this->get('/toolbar-queries')->baseResponse->getContent();
 
         self::assertStringContainsString('<!--stopwatch-toolbar-->', $content);
         self::assertMatchesRegularExpression('/<\/svg>\s*1q/', $content);
@@ -114,16 +119,13 @@ final class ToolbarTrackingTest extends TestCase
         self::assertNull($checkpoint['queryCount']);
     }
 
-    /** @return array<string, mixed> */
+    /** @return CheckpointArray */
     private function firstCheckpoint(): array
     {
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->checkpoint('First');
 
-        /** @var array<string, mixed> $checkpoint */
-        $checkpoint = $stopwatch->toArray()['checkpoints'][0];
-
-        return $checkpoint;
+        return $stopwatch->toArray()['checkpoints'][0];
     }
 }

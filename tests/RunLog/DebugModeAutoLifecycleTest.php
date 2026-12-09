@@ -3,8 +3,6 @@
 namespace SanderMuller\Stopwatch\Tests\RunLog;
 
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Support\Facades\File;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Tests\TestCase;
@@ -20,7 +18,7 @@ final class DebugModeAutoLifecycleTest extends TestCase
 
     protected function defineEnvironment($app): void
     {
-        self::$dir = sys_get_temp_dir() . '/stopwatch-debug-auto-' . uniqid();
+        self::$dir = sys_get_temp_dir() . '/stopwatch-debug-auto-' . bin2hex(random_bytes(8));
         $app['config']->set('stopwatch.run_log.path', self::$dir);
         $app['config']->set('stopwatch.run_log.auto_lifecycle', false);
         $app['config']->set('stopwatch.debug.enabled', true);
@@ -31,10 +29,7 @@ final class DebugModeAutoLifecycleTest extends TestCase
     {
         parent::setUp();
 
-        $kernel = $this->app->make(Kernel::class);
-        self::assertInstanceOf(ConsoleKernel::class, $kernel);
-        $kernel->rerouteSymfonyCommandEvents();
-        $kernel->setArtisan(null);
+        $kernel = $this->consoleKernelWithCommandEvents();
         $kernel->registerCommand(new DebugModeProbeCommand());
     }
 
@@ -47,9 +42,9 @@ final class DebugModeAutoLifecycleTest extends TestCase
 
     public function test_debug_mode_alone_turns_commands_into_runs(): void
     {
-        $this->artisan('debug-probe:run')->assertSuccessful();
+        $this->command('debug-probe:run')->assertSuccessful();
 
-        $runs = $this->app->make(RunLogStore::class)->listRuns(10, 'recorded');
+        $runs = $this->app()->make(RunLogStore::class)->listRuns(10, 'recorded');
 
         self::assertCount(1, $runs);
         self::assertSame('debug-probe:run', $runs[0]['frontmatter']['command']);

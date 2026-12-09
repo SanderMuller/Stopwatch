@@ -15,7 +15,7 @@ final class ExceptionDetailTest extends TestCase
         $data = $this->builder()->build($exception);
 
         self::assertSame(RuntimeException::class, $data['class']);
-        self::assertNotEmpty($data['file']);
+        self::assertNotSame('', $data['file']);
         self::assertGreaterThan(0, $data['line']);
         self::assertArrayNotHasKey('message', $data);
     }
@@ -28,6 +28,7 @@ final class ExceptionDetailTest extends TestCase
         self::assertArrayNotHasKey('message', $disabled);
 
         $enabled = (new ExceptionDetail(messageEnabled: true))->build($exception);
+        self::assertArrayHasKey('message', $enabled);
         self::assertSame('the user failed validation', $enabled['message']);
     }
 
@@ -227,16 +228,18 @@ final class ExceptionDetailTest extends TestCase
         return $this->throwAtDepth($depth - 1);
     }
 
+    /**
+     * @param array<string, string> $bag
+     */
     private function throwWithArgsInScope(string $secret, array $bag): RuntimeException
     {
         // The `$secret` and `$bag` should appear in `$e->getTrace()[0]['args']` but must
         // never make it into the persisted shape. Constructed inside a function call so
         // the args are recorded in the backtrace.
-        return $this->throwAt($secret, $bag);
-    }
+        $throwAt = static function (string $secret, array $bag): RuntimeException {
+            return new RuntimeException('with args');
+        };
 
-    private function throwAt(string $secret, array $bag): RuntimeException
-    {
-        return new RuntimeException('with args');
+        return $throwAt($secret, $bag);
     }
 }

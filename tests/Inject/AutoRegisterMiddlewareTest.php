@@ -5,6 +5,7 @@ namespace SanderMuller\Stopwatch\Tests\Inject;
 use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
+use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SanderMuller\Stopwatch\StopwatchInjectMiddleware;
 use SanderMuller\Stopwatch\StopwatchMiddleware;
@@ -101,12 +102,12 @@ final class AutoRegisterMiddlewareTest extends TestCase
         $this->injectConfig = ['mode' => 'all', 'allowed_environments' => 'testing'];
         $this->refreshApplication();
 
-        $this->app->make('router')->get('/auto-inject', static fn (): string => '<html><body>hi</body></html>');
+        Route::get('/auto-inject', static fn (): string => '<html><body>hi</body></html>');
 
         $response = $this->get('/auto-inject');
 
         $response->assertOk();
-        self::assertStringContainsString('<!--stopwatch-toolbar-->', (string) $response->getContent());
+        self::assertStringContainsString('<!--stopwatch-toolbar-->', (string) $response->baseResponse->getContent());
     }
 
     public function test_route_mode_still_selects_single_routes_under_auto_register(): void
@@ -114,13 +115,12 @@ final class AutoRegisterMiddlewareTest extends TestCase
         $this->injectConfig = ['mode' => 'route', 'allowed_environments' => 'testing'];
         $this->refreshApplication();
 
-        $router = $this->app->make('router');
-        $router->middleware(StopwatchInjectMiddleware::ALIAS)
+        Route::middleware(StopwatchInjectMiddleware::ALIAS)
             ->get('/auto-route-marked', static fn (): string => '<html><body>hi</body></html>');
-        $router->get('/auto-route-plain', static fn (): string => '<html><body>hi</body></html>');
+        Route::get('/auto-route-plain', static fn (): string => '<html><body>hi</body></html>');
 
-        self::assertStringContainsString('<!--stopwatch-toolbar-->', (string) $this->get('/auto-route-marked')->getContent());
-        self::assertStringNotContainsString('<!--stopwatch-toolbar-->', (string) $this->get('/auto-route-plain')->getContent());
+        self::assertStringContainsString('<!--stopwatch-toolbar-->', (string) $this->get('/auto-route-marked')->baseResponse->getContent());
+        self::assertStringNotContainsString('<!--stopwatch-toolbar-->', (string) $this->get('/auto-route-plain')->baseResponse->getContent());
     }
 
     public function test_injector_stays_outer_when_the_host_already_appended_autostart(): void
@@ -132,12 +132,12 @@ final class AutoRegisterMiddlewareTest extends TestCase
         // to the injector; the kernel dedupes the entry instead.
         $this->httpKernel()->pushMiddleware(StopwatchMiddleware::autoStart());
 
-        $this->app->make('router')->get('/auto-inject-dupe', static fn (): string => '<html><body>hi</body></html>');
+        Route::get('/auto-inject-dupe', static fn (): string => '<html><body>hi</body></html>');
 
         $response = $this->get('/auto-inject-dupe');
 
         $response->assertOk();
-        self::assertStringContainsString('<!--stopwatch-toolbar-->', (string) $response->getContent());
+        self::assertStringContainsString('<!--stopwatch-toolbar-->', (string) $response->baseResponse->getContent());
     }
 
     /** @return list<string> */
@@ -153,7 +153,7 @@ final class AutoRegisterMiddlewareTest extends TestCase
 
     private function httpKernel(): HttpKernel
     {
-        $kernel = $this->app->make(HttpKernelContract::class);
+        $kernel = $this->app()->make(HttpKernelContract::class);
 
         self::assertInstanceOf(HttpKernel::class, $kernel);
 

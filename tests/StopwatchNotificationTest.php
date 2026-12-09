@@ -14,7 +14,7 @@ final class StopwatchNotificationTest extends TestCase
 {
     public function test_notify_if_slower_than_notifies_on_finish(): void
     {
-        Log::spy();
+        $log = Log::spy();
 
         $clock = new FakeClock();
         $stopwatch = Stopwatch::new(clock: $clock);
@@ -29,12 +29,12 @@ final class StopwatchNotificationTest extends TestCase
         $stopwatch->finish();
 
         self::assertTrue($stopwatch->ended());
-        Log::shouldHaveReceived('log')->atLeast()->once();
+        $log->shouldHaveReceived('log')->atLeast()->once();
     }
 
     public function test_notify_if_slower_than_skips_when_under_threshold(): void
     {
-        Log::spy();
+        $log = Log::spy();
 
         $clock = new FakeClock();
         $stopwatch = Stopwatch::new(clock: $clock);
@@ -46,12 +46,12 @@ final class StopwatchNotificationTest extends TestCase
         $stopwatch->finish();
 
         self::assertTrue($stopwatch->ended());
-        Log::shouldNotHaveReceived('log');
+        $log->shouldNotHaveReceived('log');
     }
 
     public function test_notify_if_slower_than_triggers_on_implicit_finish(): void
     {
-        Log::spy();
+        $log = Log::spy();
 
         $clock = new FakeClock();
         $stopwatch = Stopwatch::new(clock: $clock);
@@ -64,7 +64,7 @@ final class StopwatchNotificationTest extends TestCase
         // toArray() implicitly calls finish()
         $stopwatch->toArray();
 
-        Log::shouldHaveReceived('log')->atLeast()->once();
+        $log->shouldHaveReceived('log')->atLeast()->once();
     }
 
     public function test_notify_if_slower_than_returns_self_when_disabled(): void
@@ -74,7 +74,7 @@ final class StopwatchNotificationTest extends TestCase
 
         $result = $stopwatch->notifyIfSlowerThan(1);
 
-        self::assertInstanceOf(Stopwatch::class, $result);
+        self::assertSame($stopwatch, $result);
     }
 
     public function test_notify_if_slower_than_uses_custom_channel(): void
@@ -104,7 +104,7 @@ final class StopwatchNotificationTest extends TestCase
 
     public function test_notify_if_slower_than_does_nothing_without_channels(): void
     {
-        Log::spy();
+        $log = Log::spy();
 
         $clock = new FakeClock();
         $stopwatch = Stopwatch::new(clock: $clock);
@@ -115,12 +115,12 @@ final class StopwatchNotificationTest extends TestCase
         $stopwatch->checkpoint('Work');
         $stopwatch->finish();
 
-        Log::shouldNotHaveReceived('log');
+        $log->shouldNotHaveReceived('log');
     }
 
     public function test_mail_channel_sends_email_on_finish(): void
     {
-        Mail::spy();
+        $mail = Mail::spy();
 
         $clock = new FakeClock();
         $stopwatch = Stopwatch::new(clock: $clock);
@@ -131,12 +131,12 @@ final class StopwatchNotificationTest extends TestCase
         $stopwatch->checkpoint('Slow operation');
         $stopwatch->finish();
 
-        Mail::shouldHaveReceived('html')->once();
+        $mail->shouldHaveReceived('html')->once();
     }
 
     public function test_mail_channel_skips_when_no_recipient(): void
     {
-        Mail::spy();
+        $mail = Mail::spy();
 
         $clock = new FakeClock();
         $stopwatch = Stopwatch::new(clock: $clock);
@@ -147,12 +147,12 @@ final class StopwatchNotificationTest extends TestCase
         $stopwatch->checkpoint('Slow operation');
         $stopwatch->finish();
 
-        Mail::shouldNotHaveReceived('html');
+        $mail->shouldNotHaveReceived('html');
     }
 
     public function test_notify_threshold_persists_across_restart(): void
     {
-        Log::spy();
+        $log = Log::spy();
 
         $clock = new FakeClock();
         $stopwatch = Stopwatch::new(clock: $clock);
@@ -163,15 +163,14 @@ final class StopwatchNotificationTest extends TestCase
         $stopwatch->checkpoint('First run');
         $stopwatch->finish();
 
-        Log::shouldHaveReceived('log')->atLeast()->once();
+        $log->shouldHaveReceived('log')->withArgs(static fn (string $level, string $message): bool => str_contains($message, 'First run'))->once();
 
         // Restart — threshold persists
-        Log::spy();
         $stopwatch->restart();
         $clock->advance(100);
         $stopwatch->checkpoint('Second run');
         $stopwatch->finish();
 
-        Log::shouldHaveReceived('log')->atLeast()->once();
+        $log->shouldHaveReceived('log')->withArgs(static fn (string $level, string $message): bool => str_contains($message, 'Second run'))->once();
     }
 }

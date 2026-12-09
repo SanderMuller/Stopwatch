@@ -3,6 +3,7 @@
 namespace SanderMuller\Stopwatch\Tests\RunLog;
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use RuntimeException;
 use SanderMuller\Stopwatch\RunLog\ContextCapture;
 use SanderMuller\Stopwatch\RunLog\ContextCaptureRenderer;
@@ -13,6 +14,7 @@ use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\RunLog\RunRecorder;
 use SanderMuller\Stopwatch\Stopwatch;
 use SanderMuller\Stopwatch\StopwatchMiddleware;
+use SanderMuller\Stopwatch\Tests\Support\Files;
 use SanderMuller\Stopwatch\Tests\TestCase;
 use Throwable;
 
@@ -22,8 +24,7 @@ final class MiddlewareRunLogTest extends TestCase
     {
         $captured = $this->captureContextOnFinish();
 
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::autoStart())
+        Route::middleware(StopwatchMiddleware::autoStart())
             ->get('/profile-target', static function (): string {
                 stopwatch()->checkpoint('Step');
 
@@ -45,8 +46,7 @@ final class MiddlewareRunLogTest extends TestCase
     {
         $captured = $this->captureContextOnFinish();
 
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::autoStart())
+        Route::middleware(StopwatchMiddleware::autoStart())
             ->get('/profile-explode', static function (): string {
                 stopwatch()->checkpoint('Before crash');
 
@@ -81,10 +81,9 @@ final class MiddlewareRunLogTest extends TestCase
             }
         };
 
-        $this->app->make(Stopwatch::class)->recordRunsTo($recorder);
+        $this->app()->make(Stopwatch::class)->recordRunsTo($recorder);
 
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::autoStart())
+        Route::middleware(StopwatchMiddleware::autoStart())
             ->get('/profile-throws-transient', static function (): string {
                 stopwatch()->checkpoint('Before crash');
 
@@ -118,10 +117,9 @@ final class MiddlewareRunLogTest extends TestCase
                 contextRenderer: new ContextCaptureRenderer(),
             );
 
-            $this->app->make(Stopwatch::class)->recordRunsTo($recorder);
+            $this->app()->make(Stopwatch::class)->recordRunsTo($recorder);
 
-            $this->app->make('router')
-                ->middleware(StopwatchMiddleware::autoStart())
+            Route::middleware(StopwatchMiddleware::autoStart())
                 ->get('/profile-disk-crash', static function (): string {
                     stopwatch()->checkpoint('Before crash');
 
@@ -134,7 +132,7 @@ final class MiddlewareRunLogTest extends TestCase
                 // expected
             }
 
-            $files = glob($tempDir . '/*.md') ?: [];
+            $files = Files::glob($tempDir . '/*.md');
             self::assertCount(1, $files);
 
             $contents = (string) file_get_contents($files[0]);
@@ -156,10 +154,9 @@ final class MiddlewareRunLogTest extends TestCase
     {
         $captured = $this->captureContextOnFinish();
 
-        $this->app->make(Stopwatch::class)->disable();
+        $this->app()->make(Stopwatch::class)->disable();
 
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::class)
+        Route::middleware(StopwatchMiddleware::class)
             ->get('/profile-disabled', static fn (): string => 'ok');
 
         $this->get('/profile-disabled')->assertOk();
@@ -187,7 +184,7 @@ final class MiddlewareRunLogTest extends TestCase
             }
         };
 
-        $this->app->make(Stopwatch::class)->recordRunsTo($recorder);
+        $this->app()->make(Stopwatch::class)->recordRunsTo($recorder);
 
         return static fn (): ?array => $recorder->captured;
     }

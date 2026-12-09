@@ -4,6 +4,7 @@ namespace SanderMuller\Stopwatch\Tests\RunLog;
 
 use Illuminate\Support\Facades\File;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
+use SanderMuller\Stopwatch\Tests\Support\Files;
 use SanderMuller\Stopwatch\Tests\TestCase;
 
 final class RunLogStoreTest extends TestCase
@@ -152,7 +153,7 @@ final class RunLogStoreTest extends TestCase
         $deleted = $this->store->clear();
 
         self::assertSame(2, $deleted);
-        self::assertSame([], glob($this->tempDir . '/*.md') ?: []);
+        self::assertSame([], Files::glob($this->tempDir . '/*.md'));
     }
 
     public function test_prune_by_count_keeps_most_recent_n(): void

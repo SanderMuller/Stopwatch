@@ -50,7 +50,7 @@ final class DocsReferencesTest extends TestCase
     #[DataProvider('agentFacingFiles')]
     public function test_named_commands_are_registered(string $file): void
     {
-        $registered = array_keys($this->app->make(Kernel::class)->all());
+        $registered = array_keys($this->app()->make(Kernel::class)->all());
         preg_match_all('/stopwatch:runs:[a-z]+/', (string) file_get_contents($file), $matches);
 
         $missing = array_values(array_diff(array_unique($matches[0]), $registered));

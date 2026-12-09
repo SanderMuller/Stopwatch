@@ -2,7 +2,6 @@
 
 namespace SanderMuller\Stopwatch\Tests;
 
-use Carbon\CarbonInterval;
 use SanderMuller\Stopwatch\FakeClock;
 use SanderMuller\Stopwatch\Stopwatch;
 use SanderMuller\Stopwatch\StopwatchOutput;
@@ -87,13 +86,11 @@ final class StopwatchTest extends TestCase
         $stopwatch = Stopwatch::new(clock: $clock);
         $stopwatch->start();
         $carbonInterval = $stopwatch->timeSinceLastCheckpoint();
-        self::assertInstanceOf(CarbonInterval::class, $carbonInterval);
         self::assertEquals(0, $carbonInterval->totalMilliseconds);
 
         $clock->advance(10);
         $stopwatch->checkpoint('After wait');
         $after = $stopwatch->timeSinceLastCheckpoint();
-        self::assertInstanceOf(CarbonInterval::class, $after);
         self::assertEquals(10, $after->totalMilliseconds);
 
         $clock->advance(25);
@@ -202,7 +199,7 @@ final class StopwatchTest extends TestCase
         $stopwatch->checkpoint('Phase B', ['queries' => 3]);
 
         $returnValue = $stopwatch->toStderr('Profile:');
-        self::assertInstanceOf(Stopwatch::class, $returnValue);
+        self::assertSame($stopwatch, $returnValue);
     }
 
     public function test_output_defaults_to_silent(): void
@@ -221,7 +218,7 @@ final class StopwatchTest extends TestCase
         $stopwatch = Stopwatch::new();
         $result = $stopwatch->outputTo(StopwatchOutput::Stderr);
 
-        self::assertInstanceOf(Stopwatch::class, $result);
+        self::assertSame($stopwatch, $result);
     }
 
     public function test_last_checkpoint_formatted_includes_metadata(): void
@@ -262,7 +259,7 @@ final class StopwatchTest extends TestCase
         $stopwatch->checkpoint('Phase B');
 
         $returnValue = $stopwatch->toLog('Profile:');
-        self::assertInstanceOf(Stopwatch::class, $returnValue);
+        self::assertSame($stopwatch, $returnValue);
     }
 
     public function test_disabled_stopwatch_skips_checkpoints(): void

@@ -9,6 +9,7 @@ use SanderMuller\Stopwatch\FakeClock;
 use SanderMuller\Stopwatch\RunLog\MarkdownRunRecorder;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Stopwatch;
+use SanderMuller\Stopwatch\Tests\Support\Files;
 use SanderMuller\Stopwatch\Tests\TestCase;
 
 final class MarkdownRunRecorderTest extends TestCase
@@ -38,7 +39,7 @@ final class MarkdownRunRecorderTest extends TestCase
 
         $this->makeRecorder()->record($stopwatch, []);
 
-        self::assertSame([], glob($this->tempDir . '/*.md') ?: []);
+        self::assertSame([], Files::glob($this->tempDir . '/*.md'));
     }
 
     public function test_writes_empty_runs_when_skip_empty_disabled(): void
@@ -47,7 +48,7 @@ final class MarkdownRunRecorderTest extends TestCase
 
         $this->makeRecorder(skipEmpty: false, minDurationMs: null)->record($stopwatch, []);
 
-        $files = glob($this->tempDir . '/*.md') ?: [];
+        $files = Files::glob($this->tempDir . '/*.md');
         self::assertCount(1, $files);
     }
 
@@ -59,7 +60,7 @@ final class MarkdownRunRecorderTest extends TestCase
 
         $this->makeRecorder(minDurationMs: 10_000)->record($stopwatch, []);
 
-        self::assertSame([], glob($this->tempDir . '/*.md') ?: []);
+        self::assertSame([], Files::glob($this->tempDir . '/*.md'));
     }
 
     public function test_recorded_at_is_the_run_start_on_the_stopwatch_clock(): void
@@ -72,7 +73,7 @@ final class MarkdownRunRecorderTest extends TestCase
 
         $this->makeRecorder(minDurationMs: null)->record($stopwatch, []);
 
-        $files = glob($this->tempDir . '/*.md') ?: [];
+        $files = Files::glob($this->tempDir . '/*.md');
         self::assertCount(1, $files);
         self::assertStringContainsString("recorded_at: 2026-01-15T10:30:00.000+00:00\n", (string) file_get_contents($files[0]));
     }
@@ -90,7 +91,7 @@ final class MarkdownRunRecorderTest extends TestCase
             'status' => 200,
         ]);
 
-        $files = glob($this->tempDir . '/*.md') ?: [];
+        $files = Files::glob($this->tempDir . '/*.md');
         self::assertCount(1, $files);
 
         $contents = (string) file_get_contents($files[0]);
@@ -116,7 +117,7 @@ final class MarkdownRunRecorderTest extends TestCase
             'threw' => true,
         ]);
 
-        $contents = (string) file_get_contents((glob($this->tempDir . '/*.md') ?: [])[0]);
+        $contents = (string) file_get_contents(Files::glob($this->tempDir . '/*.md')[0]);
 
         self::assertStringContainsString('threw: true', $contents);
     }
@@ -130,7 +131,7 @@ final class MarkdownRunRecorderTest extends TestCase
 
         $this->makeRecorder(minDurationMs: null)->record(stopwatch(), []);
 
-        $contents = (string) file_get_contents((glob($this->tempDir . '/*.md') ?: [])[0]);
+        $contents = (string) file_get_contents(Files::glob($this->tempDir . '/*.md')[0]);
 
         self::assertStringNotContainsString('## SQL detail', $contents);
     }
@@ -144,7 +145,7 @@ final class MarkdownRunRecorderTest extends TestCase
 
         $this->makeRecorder(minDurationMs: null, detail: 'full')->record(stopwatch(), []);
 
-        $contents = (string) file_get_contents((glob($this->tempDir . '/*.md') ?: [])[0]);
+        $contents = (string) file_get_contents(Files::glob($this->tempDir . '/*.md')[0]);
 
         self::assertStringContainsString('## SQL detail', $contents);
         self::assertStringContainsString('SELECT ?', $contents);
@@ -162,7 +163,7 @@ final class MarkdownRunRecorderTest extends TestCase
         $this->makeRecorder(minDurationMs: null, detail: 'full', includeBindings: true)
             ->record(stopwatch(), []);
 
-        $contents = (string) file_get_contents((glob($this->tempDir . '/*.md') ?: [])[0]);
+        $contents = (string) file_get_contents(Files::glob($this->tempDir . '/*.md')[0]);
 
         self::assertStringContainsString('| Bindings |', $contents);
         self::assertStringContainsString('[42]', $contents);
@@ -179,7 +180,7 @@ final class MarkdownRunRecorderTest extends TestCase
 
         $this->makeRecorder(minDurationMs: null, detail: 'full')->record(stopwatch(), []);
 
-        $contents = (string) file_get_contents((glob($this->tempDir . '/*.md') ?: [])[0]);
+        $contents = (string) file_get_contents(Files::glob($this->tempDir . '/*.md')[0]);
 
         self::assertStringContainsString('## HTTP detail', $contents);
         self::assertStringContainsString('GET', $contents);
@@ -200,7 +201,7 @@ final class MarkdownRunRecorderTest extends TestCase
             $recorder->record($stopwatch, []);
         }
 
-        $files = glob($this->tempDir . '/*.md') ?: [];
+        $files = Files::glob($this->tempDir . '/*.md');
         self::assertCount(100, $files);
     }
 
@@ -237,7 +238,7 @@ final class MarkdownRunRecorderTest extends TestCase
             $recorder->record($stopwatch, []);
         }
 
-        $files = glob($this->tempDir . '/*.md') ?: [];
+        $files = Files::glob($this->tempDir . '/*.md');
         self::assertLessThanOrEqual(3, count($files));
     }
 

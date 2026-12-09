@@ -5,10 +5,14 @@ namespace SanderMuller\Stopwatch\Tests\RunLog;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\File;
 use SanderMuller\Stopwatch\RunLog\DebugNotice;
+use SanderMuller\Stopwatch\RunLog\RunLogReader;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Tests\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+/**
+ * @phpstan-import-type RunSummary from RunLogReader
+ */
 final class ReadPathTest extends TestCase
 {
     private const string OLD = '01HZAA0000000000000000000A';
@@ -23,9 +27,9 @@ final class ReadPathTest extends TestCase
     {
         parent::setUp();
 
-        $this->dir = sys_get_temp_dir() . '/stopwatch-read-' . uniqid();
+        $this->dir = sys_get_temp_dir() . '/stopwatch-read-' . bin2hex(random_bytes(8));
         config()->set('stopwatch.run_log.path', $this->dir);
-        $this->app->forgetInstance(RunLogStore::class);
+        $this->app()->forgetInstance(RunLogStore::class);
     }
 
     protected function tearDown(): void
@@ -62,7 +66,8 @@ final class ReadPathTest extends TestCase
         $this->markdownRun(self::OLD);
         $this->streamRun(self::OLD, end: 'finished');
 
-        $rows = (array) json_decode($this->runCommand('stopwatch:runs:list', ['--format' => 'json']), true);
+        /** @var list<RunSummary> $rows */
+        $rows = json_decode($this->runCommand('stopwatch:runs:list', ['--format' => 'json']), true);
 
         self::assertCount(1, $rows);
         self::assertSame('finished', $rows[0]['state']);
@@ -70,10 +75,11 @@ final class ReadPathTest extends TestCase
 
     public function test_a_markdown_file_without_frontmatter_falls_back_to_its_stream(): void
     {
-        $this->app->make(RunLogStore::class)->write(self::OLD, "# Stopwatch profile\n");
+        $this->app()->make(RunLogStore::class)->write(self::OLD, "# Stopwatch profile\n");
         $this->streamRun(self::OLD, end: 'shutdown');
 
-        $rows = (array) json_decode($this->runCommand('stopwatch:runs:list', ['--format' => 'json']), true);
+        /** @var list<RunSummary> $rows */
+        $rows = json_decode($this->runCommand('stopwatch:runs:list', ['--format' => 'json']), true);
 
         self::assertCount(1, $rows);
         self::assertSame('shutdown', $rows[0]['state']);
@@ -118,14 +124,14 @@ final class ReadPathTest extends TestCase
     {
         $this->markdownRun(self::OLD);
 
-        $this->artisan('stopwatch:runs:show', ['id' => self::OLD, '--format' => 'json'])
+        $this->command('stopwatch:runs:show', ['id' => self::OLD, '--format' => 'json'])
             ->expectsOutputToContain('has no JSONL stream. Record it with STOPWATCH_DEBUG=true.')
             ->assertFailed();
     }
 
     public function test_show_latest_with_no_runs_fails(): void
     {
-        $this->artisan('stopwatch:runs:show', ['id' => 'latest'])
+        $this->command('stopwatch:runs:show', ['id' => 'latest'])
             ->expectsOutputToContain('No runs recorded yet.')
             ->assertFailed();
     }
@@ -134,13 +140,13 @@ final class ReadPathTest extends TestCase
     {
         config()->set('stopwatch.debug.enabled', true);
         config()->set('app.debug', false);
-        $this->app->detectEnvironment(static fn (): string => 'production');
+        $this->app()->detectEnvironment(static fn (): string => 'production');
 
-        $this->artisan('stopwatch:runs:show', ['id' => 'latest'])
+        $this->command('stopwatch:runs:show', ['id' => 'latest'])
             ->expectsOutputToContain('Debug mode is off: app.debug is false and APP_ENV is production.')
             ->assertFailed();
 
-        $this->artisan('stopwatch:runs:list')
+        $this->command('stopwatch:runs:list')
             ->expectsOutputToContain('Debug mode is off: app.debug is false and APP_ENV is production.')
             ->assertSuccessful();
     }
@@ -148,20 +154,20 @@ final class ReadPathTest extends TestCase
     public function test_a_block_noted_by_another_process_is_reported(): void
     {
         // The reader runs in a different process and environment than the blocked run.
-        $this->app->make(RunLogStore::class)->writeDebugBlocked('app.debug is false and APP_ENV is staging');
+        $this->app()->make(RunLogStore::class)->writeDebugBlocked('app.debug is false and APP_ENV is staging');
 
         self::assertMatchesRegularExpression(
             '/^Debug mode was blocked in another process at \S+: app\.debug is false and APP_ENV is staging\.$/',
             (string) DebugNotice::blocked(),
         );
 
-        $this->artisan('stopwatch:runs:show', ['id' => 'latest'])
+        $this->command('stopwatch:runs:show', ['id' => 'latest'])
             ->expectsOutputToContain('Debug mode was blocked in another process at')
             ->assertFailed();
 
         $this->markdownRun(self::OLD);
 
-        $this->artisan('stopwatch:runs:list')
+        $this->command('stopwatch:runs:list')
             ->expectsOutputToContain('Debug mode was blocked in another process at')
             ->assertSuccessful();
     }
@@ -171,7 +177,8 @@ final class ReadPathTest extends TestCase
         $this->markdownRun(self::OLD, exceedsSlowThreshold: true);
         $this->streamRun(self::NEW, end: null);
 
-        $rows = (array) json_decode($this->runCommand('stopwatch:runs:list', ['--slow' => true, '--format' => 'json']), true);
+        /** @var list<RunSummary> $rows */
+        $rows = json_decode($this->runCommand('stopwatch:runs:list', ['--slow' => true, '--format' => 'json']), true);
 
         self::assertSame([self::OLD], array_column($rows, 'id'));
     }
@@ -181,7 +188,7 @@ final class ReadPathTest extends TestCase
         $this->markdownRun(self::OLD);
         $this->streamRun(self::OLD, end: 'finished');
         $this->streamRun(self::NEW, end: null);
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
 
         self::assertSame(1, $store->pruneByCount(1));
         self::assertFileDoesNotExist($this->dir . '/' . self::OLD . '.md');
@@ -195,7 +202,8 @@ final class ReadPathTest extends TestCase
         $this->streamRun(self::NEW, end: null);
         file_put_contents($this->dir . '/' . self::NEW . '.jsonl', '{"type":"checkp', FILE_APPEND);
 
-        $rows = (array) json_decode($this->runCommand('stopwatch:runs:list', ['--format' => 'json']), true);
+        /** @var list<RunSummary> $rows */
+        $rows = json_decode($this->runCommand('stopwatch:runs:list', ['--format' => 'json']), true);
         $output = $this->runCommand('stopwatch:runs:show', ['id' => self::NEW]);
 
         self::assertSame('unfinished', $rows[0]['state']);
@@ -204,7 +212,7 @@ final class ReadPathTest extends TestCase
 
     public function test_show_renders_a_stream_run_that_ended_and_was_truncated(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $this->streamRun(self::MID, end: null);
         $store->appendLine(self::MID, (string) json_encode(['type' => 'truncated', 'after' => 1]));
         $store->appendLine(self::MID, (string) json_encode(['type' => 'end', 'reason' => 'shutdown', 'duration_ms' => 12.5, 'checkpoints' => 5, 'dropped' => 4]));
@@ -219,14 +227,14 @@ final class ReadPathTest extends TestCase
 
     public function test_list_names_the_job_of_a_job_run(): void
     {
-        $this->app->make(RunLogStore::class)->appendLine(self::NEW, (string) json_encode(['type' => 'start', 'run' => self::NEW, 'job' => 'App\\Jobs\\SendInvoice']));
+        $this->app()->make(RunLogStore::class)->appendLine(self::NEW, (string) json_encode(['type' => 'start', 'run' => self::NEW, 'job' => 'App\\Jobs\\SendInvoice']));
 
         self::assertStringContainsString('job App\\Jobs\\SendInvoice', $this->runCommand('stopwatch:runs:list'));
     }
 
     private function markdownRun(string $id, bool $exceedsSlowThreshold = false): void
     {
-        $this->app->make(RunLogStore::class)->write($id, implode("\n", [
+        $this->app()->make(RunLogStore::class)->write($id, implode("\n", [
             '---',
             'id: ' . $id,
             'recorded_at: 2026-10-05T12:00:00.000+00:00',
@@ -245,7 +253,7 @@ final class ReadPathTest extends TestCase
 
     private function streamRun(string $id, ?string $end): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->appendLine($id, (string) json_encode(['type' => 'start', 'run' => $id, 'at' => '2026-10-05T12:00:00.000+00:00', 'url' => '/stream', 'method' => 'GET', 'command' => null, 'job' => null]));
         $store->appendLine($id, (string) json_encode(['type' => 'checkpoint', 'i' => 1, 'label' => 'Probe', 'probe' => true, 'location' => 'app/Probe.php:12', 'delta_ms' => 1.5, 'total_ms' => 1.5, 'metadata' => ['user' => 42], 'queries' => null, 'query_ms' => null, 'http' => null, 'http_ms' => null, 'memory_delta' => null]));
 
@@ -260,7 +268,7 @@ final class ReadPathTest extends TestCase
     private function runCommand(string $command, array $parameters = []): string
     {
         $output = new BufferedOutput();
-        $this->app->make(Kernel::class)->call($command, $parameters, $output);
+        $this->app()->make(Kernel::class)->call($command, $parameters, $output);
 
         return $output->fetch();
     }

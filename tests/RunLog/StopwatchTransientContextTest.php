@@ -108,13 +108,6 @@ final class StopwatchTransientContextTest extends TestCase
         self::assertSame('second', $stopwatch->transientContext('k'));
     }
 
-    public function test_transient_exception_constant_value(): void
-    {
-        // Locks the constant to a stable string so middleware + recorders can
-        // never drift out of sync via independent magic-string copies.
-        self::assertSame('exception', Stopwatch::TRANSIENT_EXCEPTION);
-    }
-
     private function makeStopwatch(): Stopwatch
     {
         return Stopwatch::new(clock: new FakeClock());

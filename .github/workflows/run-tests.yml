@@ -1,62 +1,59 @@
 name: run-tests
 
-on:
-    pull_request:
-        types:
-            - opened
-            - reopened
-            - synchronize
-            - ready_for_review
-
-        paths:
-            - '**.php'
-            - 'phpunit.xml'
-            - 'composer.json'
-            - 'composer.lock'
-            - 'testbench.yaml'
-            - 'workbench/**'
-            - '.github/workflows/run-tests.yml'
-
-    push:
-        paths:
-            - '**.php'
-            - 'phpunit.xml'
-            - 'composer.json'
-            - 'composer.lock'
-            - 'testbench.yaml'
-            - 'workbench/**'
-            - '.github/workflows/run-tests.yml'
-
 permissions:
   contents: read
 
+on:
+  push:
+    paths:
+      - '**.php'
+      - '.github/workflows/run-tests.yml'
+      - 'phpunit.xml'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'testbench.yaml'
+      - 'workbench/**'
+  pull_request:
+    paths:
+      - '**.php'
+      - '.github/workflows/run-tests.yml'
+      - 'phpunit.xml'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'testbench.yaml'
+      - 'workbench/**'
+
 concurrency:
-  group: run-tests-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        php: [8.3, 8.4, 8.5]
-        # L11 dropped: require-dev laravel/pao ^1.0 hard-conflicts with laravel/framework <12.0.
-        laravel: [^12.0, ^13.0]
-        dependency-version: [prefer-lowest, prefer-stable]
-        testbench: [^10.0, ^11.0]
-        exclude:
-            -   laravel: ^12.0
-                testbench: ^11.0
-            -   laravel: ^13.0
-                testbench: ^10.0
+        include:
+          # One cell per PHP minor in require.php (^8.3) and per Laravel major, at
+          # the lowest and newest versions. Change the cells when those ranges change.
+          - { php: '8.3', laravel: '12.*', testbench: '10.*', stability: prefer-lowest }
+          - { php: '8.3', laravel: '12.*', testbench: '10.*', stability: prefer-stable }
+          - { php: '8.3', laravel: '13.*', testbench: '11.*', stability: prefer-lowest }
+          - { php: '8.3', laravel: '13.*', testbench: '11.*', stability: prefer-stable }
+          - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-lowest }
+          - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-stable }
+          - { php: '8.4', laravel: '13.*', testbench: '11.*', stability: prefer-lowest }
+          - { php: '8.4', laravel: '13.*', testbench: '11.*', stability: prefer-stable }
+          - { php: '8.5', laravel: '12.*', testbench: '10.*', stability: prefer-lowest }
+          - { php: '8.5', laravel: '12.*', testbench: '10.*', stability: prefer-stable }
+          - { php: '8.5', laravel: '13.*', testbench: '11.*', stability: prefer-lowest }
+          - { php: '8.5', laravel: '13.*', testbench: '11.*', stability: prefer-stable }
 
-    name: PHP${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.dependency-version }}
+    name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }}
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -64,14 +61,12 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: json
           coverage: none
-          tools: composer:v2
 
       - name: Install dependencies
         run: |
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
-          composer update --${{ matrix.dependency-version }} --prefer-dist --no-interaction --no-suggest
+          composer update --${{ matrix.stability }} --prefer-dist --no-interaction
 
       - name: Execute tests
         run: vendor/bin/phpunit

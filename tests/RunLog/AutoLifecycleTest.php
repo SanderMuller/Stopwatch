@@ -6,11 +6,9 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Console\Command;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
-use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
@@ -19,11 +17,11 @@ use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
-use Mockery;
 use RuntimeException;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Stopwatch;
 use SanderMuller\Stopwatch\StopwatchMiddleware;
+use SanderMuller\Stopwatch\Tests\Support\Files;
 use SanderMuller\Stopwatch\Tests\TestCase;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
@@ -34,7 +32,7 @@ final class AutoLifecycleTest extends TestCase
 
     protected function defineEnvironment($app): void
     {
-        self::$dir = sys_get_temp_dir() . '/stopwatch-auto-' . uniqid();
+        self::$dir = sys_get_temp_dir() . '/stopwatch-auto-' . bin2hex(random_bytes(8));
         $app['config']->set('stopwatch.run_log.path', self::$dir);
         $app['config']->set('stopwatch.run_log.enabled', true);
         $app['config']->set('stopwatch.run_log.min_duration_ms', 0);
@@ -47,13 +45,7 @@ final class AutoLifecycleTest extends TestCase
     {
         parent::setUp();
 
-        // Laravel only bridges Symfony console events to CommandStarting/CommandFinished
-        // outside unit tests (Foundation\Console\Kernel::__construct). Turn the bridge on
-        // and rebuild artisan so it picks up the dispatcher, as in a real `php artisan` run.
-        $kernel = $this->app->make(Kernel::class);
-        self::assertInstanceOf(ConsoleKernel::class, $kernel);
-        $kernel->rerouteSymfonyCommandEvents();
-        $kernel->setArtisan(null);
+        $kernel = $this->consoleKernelWithCommandEvents();
 
         foreach ([new ProbeEmptyCommand(), new ProbeOneCommand(), new ProbeInnerCommand(), new ProbeOuterCommand(), new ProbeDispatchCommand(), new ProbeRestartCommand()] as $command) {
             $kernel->registerCommand($command);
@@ -70,7 +62,7 @@ final class AutoLifecycleTest extends TestCase
     public function test_an_artisan_command_becomes_one_run(): void
     {
 
-        $this->artisan('probe:one')->assertSuccessful();
+        $this->command('probe:one')->assertSuccessful();
 
         $runs = $this->runs();
         self::assertCount(1, $runs);
@@ -82,7 +74,7 @@ final class AutoLifecycleTest extends TestCase
     {
         config()->set('stopwatch.run_log.auto_lifecycle', false);
 
-        $this->artisan('probe:one')->assertSuccessful();
+        $this->command('probe:one')->assertSuccessful();
 
         self::assertSame([], $this->runs());
     }
@@ -90,7 +82,7 @@ final class AutoLifecycleTest extends TestCase
     public function test_a_nested_artisan_call_joins_the_outer_run(): void
     {
 
-        $this->artisan('probe:outer')->assertSuccessful();
+        $this->command('probe:outer')->assertSuccessful();
 
         $runs = $this->runs();
         self::assertCount(1, $runs);
@@ -102,15 +94,15 @@ final class AutoLifecycleTest extends TestCase
 
     public function test_stopwatch_commands_never_create_runs(): void
     {
-        $this->artisan('stopwatch:runs:list')->assertSuccessful();
+        $this->command('stopwatch:runs:list')->assertSuccessful();
 
-        self::assertFalse($this->app->make(Stopwatch::class)->started());
+        self::assertFalse($this->app()->make(Stopwatch::class)->started());
     }
 
     public function test_a_sync_job_inside_a_command_joins_the_command_run(): void
     {
 
-        $this->artisan('probe:dispatch')->assertSuccessful();
+        $this->command('probe:dispatch')->assertSuccessful();
 
         $runs = $this->runs();
         self::assertCount(1, $runs);
@@ -138,11 +130,11 @@ final class AutoLifecycleTest extends TestCase
 
     public function test_a_deferred_sync_job_after_the_run_ended_owns_a_new_run(): void
     {
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->checkpoint('request');
         $stopwatch->finish();
 
-        $job = new SyncJob($this->app, (string) json_encode(['displayName' => 'App\\Jobs\\Deferred', 'job' => 'x', 'data' => []]), 'deferred', 'default');
+        $job = new SyncJob($this->app(), (string) json_encode(['displayName' => 'App\\Jobs\\Deferred', 'job' => 'x', 'data' => []]), 'deferred', 'default');
         event(new JobProcessing('deferred', $job));
         $stopwatch->checkpoint('inside deferred job');
         event(new JobProcessed('deferred', $job));
@@ -154,15 +146,15 @@ final class AutoLifecycleTest extends TestCase
 
     public function test_a_deferred_sync_job_after_an_empty_one_still_owns_a_new_run(): void
     {
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->checkpoint('request');
         $stopwatch->finish();
 
-        $empty = new SyncJob($this->app, (string) json_encode(['displayName' => 'App\\Jobs\\Empty', 'job' => 'x', 'data' => []]), 'deferred', 'default');
+        $empty = new SyncJob($this->app(), (string) json_encode(['displayName' => 'App\\Jobs\\Empty', 'job' => 'x', 'data' => []]), 'deferred', 'default');
         event(new JobProcessing('deferred', $empty));
         event(new JobProcessed('deferred', $empty));
 
-        $next = new SyncJob($this->app, (string) json_encode(['displayName' => 'App\\Jobs\\Next', 'job' => 'x', 'data' => []]), 'deferred', 'default');
+        $next = new SyncJob($this->app(), (string) json_encode(['displayName' => 'App\\Jobs\\Next', 'job' => 'x', 'data' => []]), 'deferred', 'default');
         event(new JobProcessing('deferred', $next));
         $stopwatch->checkpoint('inside next job');
         event(new JobProcessed('deferred', $next));
@@ -275,10 +267,10 @@ final class AutoLifecycleTest extends TestCase
         // empty run must not become `latest`.
         config()->set('stopwatch.run_log.skip_empty', false);
 
-        $this->artisan('stopwatch-probe:empty')->assertSuccessful();
+        $this->command('stopwatch-probe:empty')->assertSuccessful();
 
         self::assertSame([], $this->runs());
-        self::assertFalse($this->app->make(Stopwatch::class)->started(), 'the dropped run must not leave an active run behind');
+        self::assertFalse($this->app()->make(Stopwatch::class)->started(), 'the dropped run must not leave an active run behind');
     }
 
     public function test_a_failed_job_without_checkpoints_still_records_the_exception(): void
@@ -298,12 +290,12 @@ final class AutoLifecycleTest extends TestCase
     {
         config()->set('stopwatch.debug.enabled', true);
         config()->set('app.debug', true);
-        $this->app->forgetInstance(Stopwatch::class);
+        $this->app()->forgetInstance(Stopwatch::class);
 
-        $this->artisan('probe:restart')->assertSuccessful();
+        $this->command('probe:restart')->assertSuccessful();
 
         $ids = ProbeRestartCommand::$ids;
-        $lines = file(self::$dir . '/' . $ids[0] . '.jsonl', FILE_IGNORE_NEW_LINES) ?: [];
+        $lines = Files::lines(self::$dir . '/' . $ids[0] . '.jsonl');
         $last = json_decode((string) end($lines), true);
         self::assertIsArray($last);
         self::assertSame('restarted', $last['reason']);
@@ -312,10 +304,10 @@ final class AutoLifecycleTest extends TestCase
 
     private function queuedJob(string $name): Job
     {
-        $job = Mockery::mock(Job::class);
-        $job->allows('resolveName')->andReturn($name);
-        $job->allows('getName')->andReturn($name);
-        $job->allows('payload')->andReturn(['displayName' => $name]);
+        $job = self::createStub(Job::class);
+        $job->method('resolveName')->willReturn($name);
+        $job->method('getName')->willReturn($name);
+        $job->method('payload')->willReturn(['displayName' => $name]);
 
         return $job;
     }
@@ -325,7 +317,7 @@ final class AutoLifecycleTest extends TestCase
      */
     private function runs(): array
     {
-        return $this->app->make(RunLogStore::class)->listRuns(100, 'recorded', false);
+        return $this->app()->make(RunLogStore::class)->listRuns(100, 'recorded', false);
     }
 
     private function body(string $id): string

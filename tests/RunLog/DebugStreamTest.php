@@ -6,6 +6,7 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Depends;
 use SanderMuller\Stopwatch\FakeClock;
@@ -14,6 +15,7 @@ use SanderMuller\Stopwatch\RunLog\JsonlRunStream;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Stopwatch;
 use SanderMuller\Stopwatch\StopwatchMiddleware;
+use SanderMuller\Stopwatch\Tests\Support\Files;
 use SanderMuller\Stopwatch\Tests\TestCase;
 use stdClass;
 
@@ -26,13 +28,13 @@ final class DebugStreamTest extends TestCase
         parent::setUp();
 
         DebugMode::resetWarning();
-        $this->dir = sys_get_temp_dir() . '/stopwatch-debug-' . uniqid();
+        $this->dir = sys_get_temp_dir() . '/stopwatch-debug-' . bin2hex(random_bytes(8));
         config()->set('stopwatch.run_log.path', $this->dir);
         config()->set('stopwatch.debug.enabled', true);
         config()->set('app.debug', true);
-        $this->app->forgetInstance(Stopwatch::class);
-        $this->app->forgetInstance(RunLogStore::class);
-        $this->app->forgetInstance(JsonlRunStream::class);
+        $this->app()->forgetInstance(Stopwatch::class);
+        $this->app()->forgetInstance(RunLogStore::class);
+        $this->app()->forgetInstance(JsonlRunStream::class);
     }
 
     protected function tearDown(): void
@@ -57,6 +59,7 @@ final class DebugStreamTest extends TestCase
         self::assertSame($runId, $records[0]['run']);
         self::assertTrue($records[1]['probe']);
         self::assertSame(['id' => 42], $records[1]['metadata']);
+        self::assertIsString($records[1]['location']);
         self::assertStringEndsWith('DebugStreamTest.php:' . $line, $records[1]['location']);
         self::assertFalse($records[2]['probe']);
         self::assertSame('finished', $records[3]['reason']);
@@ -134,6 +137,7 @@ final class DebugStreamTest extends TestCase
 
         $metadata = $this->records($runId)[1]['metadata'];
 
+        self::assertIsArray($metadata);
         self::assertSame("\u{FFFD}abc", $metadata['name']);
         self::assertSame(1, $metadata['ok']);
         self::assertNull($metadata['handle']);
@@ -169,7 +173,7 @@ final class DebugStreamTest extends TestCase
     public function test_app_debug_false_in_the_local_environment_still_records(): void
     {
         config()->set('app.debug', false);
-        $this->app->detectEnvironment(static fn (): string => 'local');
+        $this->app()->detectEnvironment(static fn (): string => 'local');
 
         stopwatch()->probe('Local with APP_DEBUG=false');
 
@@ -199,6 +203,8 @@ final class DebugStreamTest extends TestCase
 
         $metadata = $this->records($runId)[1]['metadata'];
 
+        self::assertIsArray($metadata);
+        self::assertIsString($metadata['blob']);
         self::assertStringStartsWith('…(truncated 152 bytes) "zzz', $metadata['blob']);
         self::assertSame(1, $metadata['small']);
     }
@@ -206,18 +212,18 @@ final class DebugStreamTest extends TestCase
     public function test_app_debug_false_in_production_blocks_debug_mode_with_one_warning(): void
     {
         config()->set('app.debug', false);
-        $this->app->detectEnvironment(static fn (): string => 'production');
-        Log::spy();
+        $this->app()->detectEnvironment(static fn (): string => 'production');
+        $log = Log::spy();
 
         stopwatch()->checkpoint('Step');
         $runId = (string) stopwatch()->runId();
         stopwatch()->finish();
-        $this->app->forgetInstance(Stopwatch::class);
+        $this->app()->forgetInstance(Stopwatch::class);
         stopwatch()->checkpoint('Second singleton');
 
         self::assertFileDoesNotExist($this->dir . '/' . $runId . '.jsonl');
-        Log::shouldHaveReceived('warning')->once()->with('Stopwatch debug mode is off: app.debug is false and APP_ENV is production.');
-        self::assertSame('app.debug is false and APP_ENV is production', $this->app->make(RunLogStore::class)->debugBlocked()['reason'] ?? null);
+        $log->shouldHaveReceived('warning')->once()->with('Stopwatch debug mode is off: app.debug is false and APP_ENV is production.');
+        self::assertSame('app.debug is false and APP_ENV is production', $this->app()->make(RunLogStore::class)->debugBlocked()['reason'] ?? null);
     }
 
     public function test_app_debug_false_in_the_testing_environment_still_records(): void
@@ -233,34 +239,34 @@ final class DebugStreamTest extends TestCase
 
     public function test_an_active_debug_mode_clears_an_old_blocked_note(): void
     {
-        $this->app->make(RunLogStore::class)->writeDebugBlocked('app.debug is false and APP_ENV is production');
+        $this->app()->make(RunLogStore::class)->writeDebugBlocked('app.debug is false and APP_ENV is production');
 
         stopwatch()->checkpoint('Now active');
 
-        self::assertNull($this->app->make(RunLogStore::class)->debugBlocked());
+        self::assertNull($this->app()->make(RunLogStore::class)->debugBlocked());
     }
 
     public function test_octane_blocks_debug_mode_with_a_warning(): void
     {
-        $this->app->instance('octane', new stdClass());
-        Log::spy();
+        $this->app()->instance('octane', new stdClass());
+        $log = Log::spy();
 
         stopwatch()->checkpoint('Step');
         $runId = (string) stopwatch()->runId();
 
         self::assertFileDoesNotExist($this->dir . '/' . $runId . '.jsonl');
-        Log::shouldHaveReceived('warning')->once()->with('Stopwatch debug mode is off: the app runs under Octane.');
+        $log->shouldHaveReceived('warning')->once()->with('Stopwatch debug mode is off: the app runs under Octane.');
     }
 
     public function test_disabled_stopwatch_writes_nothing_and_does_not_warn(): void
     {
         config()->set('stopwatch.enabled', false);
-        Log::spy();
+        $log = Log::spy();
 
         stopwatch()->checkpoint('Step');
 
         self::assertDirectoryDoesNotExist($this->dir);
-        Log::shouldNotHaveReceived('warning');
+        $log->shouldNotHaveReceived('warning');
     }
 
     public function test_preset_wins_over_configured_run_log_values(): void
@@ -301,17 +307,17 @@ final class DebugStreamTest extends TestCase
 
     public function test_unwritable_runs_dir_logs_one_warning_and_continues(): void
     {
-        $blocker = sys_get_temp_dir() . '/stopwatch-blocker-' . uniqid();
+        $blocker = sys_get_temp_dir() . '/stopwatch-blocker-' . bin2hex(random_bytes(8));
         file_put_contents($blocker, 'not a directory');
         config()->set('stopwatch.run_log.path', $blocker . '/runs');
-        Log::spy();
+        $log = Log::spy();
 
         stopwatch()->checkpoint('One');
         stopwatch()->checkpoint('Two');
         stopwatch()->finish();
         @unlink($blocker);
 
-        Log::shouldHaveReceived('warning')->once()->withArgs(static fn (string $message): bool => str_starts_with($message, 'Stopwatch debug stream could not write'));
+        $log->shouldHaveReceived('warning')->once()->withArgs(static fn (string $message): bool => str_starts_with($message, 'Stopwatch debug stream could not write'));
     }
 
     public function test_a_forked_child_writes_nothing_to_the_parent_stream(): void
@@ -346,8 +352,9 @@ final class DebugStreamTest extends TestCase
             exit(3);
         ');
 
-        $runId = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script));
-        $records = $this->records($runId);
+        $result = Process::run([PHP_BINARY, $script]);
+        self::assertSame(3, $result->exitCode());
+        $records = $this->records($result->output());
 
         self::assertSame('end', $records[2]['type']);
         self::assertSame('shutdown', $records[2]['reason']);
@@ -382,7 +389,7 @@ final class DebugStreamTest extends TestCase
     {
         gc_collect_cycles();
 
-        $lines = file($path, FILE_IGNORE_NEW_LINES) ?: [];
+        $lines = Files::lines($path);
         $last = json_decode((string) end($lines), true);
         File::deleteDirectory(dirname($path));
 
@@ -398,10 +405,11 @@ final class DebugStreamTest extends TestCase
             return (string) stopwatch()->runId();
         })->middleware(StopwatchMiddleware::autoStart());
 
-        $runId = $this->post('/debug-url?token=secret')->assertOk()->getContent();
+        $runId = $this->post('/debug-url?token=secret')->assertOk()->baseResponse->getContent();
         $start = $this->records((string) $runId)[0];
 
         self::assertSame('POST', $start['method']);
+        self::assertIsString($start['url']);
         self::assertStringEndsWith('/debug-url', $start['url']);
     }
 
@@ -422,7 +430,7 @@ final class DebugStreamTest extends TestCase
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<array<mixed>>
      */
     private function records(string $runId): array
     {
@@ -430,8 +438,13 @@ final class DebugStreamTest extends TestCase
         self::assertFileExists($path);
 
         return array_map(
-            static fn (string $line): array => (array) json_decode($line, true, flags: JSON_THROW_ON_ERROR),
-            file($path, FILE_IGNORE_NEW_LINES) ?: [],
+            static function (string $line): array {
+                $record = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+                self::assertIsArray($record);
+
+                return $record;
+            },
+            Files::lines($path),
         );
     }
 }

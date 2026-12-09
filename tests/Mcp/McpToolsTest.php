@@ -37,9 +37,9 @@ final class McpToolsTest extends TestCase
     {
         parent::setUp();
 
-        $this->dir = sys_get_temp_dir() . '/stopwatch-mcp-' . uniqid();
+        $this->dir = sys_get_temp_dir() . '/stopwatch-mcp-' . bin2hex(random_bytes(8));
         config()->set('stopwatch.run_log.path', $this->dir);
-        $this->app->forgetInstance(RunLogStore::class);
+        $this->app()->forgetInstance(RunLogStore::class);
     }
 
     protected function tearDown(): void
@@ -51,13 +51,14 @@ final class McpToolsTest extends TestCase
 
     public function test_the_stopwatch_server_is_registered_as_a_local_handle(): void
     {
-        self::assertNotNull($this->app->make(Registrar::class)->getLocalServer('stopwatch'));
+        self::assertNotNull($this->app()->make(Registrar::class)->getLocalServer('stopwatch'));
     }
 
     public function test_boost_lists_the_tools_next_to_its_own(): void
     {
         $tools = (new ReflectionMethod(Boost::class, 'discoverTools'))->invoke(new Boost(new FakeTransporter()));
-        $names = array_map(static fn (string|object $tool): string => is_string($tool) ? $tool : $tool::class, $tools);
+        self::assertIsArray($tools);
+        $names = array_map(static fn (mixed $tool): mixed => is_object($tool) ? $tool::class : $tool, $tools);
 
         foreach (McpRegistrar::TOOLS as $tool) {
             self::assertContains($tool, $names);
@@ -68,7 +69,7 @@ final class McpToolsTest extends TestCase
     {
         config()->set('boost.mcp.tools.include', ['App\\Mcp\\HostTool']);
 
-        McpRegistrar::register($this->app);
+        McpRegistrar::register($this->app());
 
         $included = config('boost.mcp.tools.include');
         self::assertIsArray($included);
@@ -79,12 +80,12 @@ final class McpToolsTest extends TestCase
     public function test_nothing_is_registered_without_laravel_mcp(): void
     {
         config()->set('boost.mcp.tools.include', []);
-        $this->app->forgetInstance(Registrar::class);
-        $this->app->offsetUnset(Registrar::class);
+        $this->app()->forgetInstance(Registrar::class);
+        $this->app()->offsetUnset(Registrar::class);
 
-        McpRegistrar::register($this->app, static fn (string $class): bool => false);
+        McpRegistrar::register($this->app(), static fn (string $class): bool => false);
 
-        self::assertFalse($this->app->bound(Registrar::class));
+        self::assertFalse($this->app()->bound(Registrar::class));
         self::assertSame([], config('boost.mcp.tools.include'));
     }
 
@@ -116,7 +117,7 @@ final class McpToolsTest extends TestCase
     public function test_show_run_json_and_missing_stream(): void
     {
         $this->stream(self::NEW, end: 'finished');
-        $this->app->make(RunLogStore::class)->write(self::OLD, "---\nid: " . self::OLD . "\nduration_ms: 1\n---\n");
+        $this->app()->make(RunLogStore::class)->write(self::OLD, "---\nid: " . self::OLD . "\nduration_ms: 1\n---\n");
 
         StopwatchServer::tool(ShowRunTool::class, ['id' => self::NEW, 'format' => 'json'])
             ->assertOk()
@@ -169,7 +170,7 @@ final class McpToolsTest extends TestCase
             DiffRunsTool::class => ['a' => self::NEW, 'b' => self::NEW],
             ClearRunsTool::class => [],
         ] as $tool => $arguments) {
-            $response = $this->app->make($tool)->handle(new Request($arguments));
+            $response = $this->app()->make($tool)->handle(new Request($arguments));
 
             self::assertInstanceOf(Response::class, $response, $tool);
         }
@@ -200,7 +201,7 @@ final class McpToolsTest extends TestCase
     public function test_list_runs_filters_on_threw(): void
     {
         $this->stream(self::NEW, end: 'finished');
-        $this->app->make(RunLogStore::class)->write(self::OLD, "---\nid: " . self::OLD . "\nthrew: true\n---\n");
+        $this->app()->make(RunLogStore::class)->write(self::OLD, "---\nid: " . self::OLD . "\nthrew: true\n---\n");
 
         StopwatchServer::tool(ListRunsTool::class, ['threw' => true])
             ->assertOk()
@@ -210,7 +211,7 @@ final class McpToolsTest extends TestCase
 
     private function stream(string $id, ?string $end, int $userId = 42): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->appendLine($id, (string) json_encode(['type' => 'start', 'run' => $id, 'at' => '2026-10-05T12:00:00.000+00:00', 'url' => '/stream', 'method' => 'GET']));
         $store->appendLine($id, (string) json_encode(['type' => 'checkpoint', 'i' => 1, 'label' => 'Probe', 'probe' => true, 'location' => 'app/Probe.php:12', 'delta_ms' => 1.5, 'total_ms' => 1.5, 'metadata' => ['user' => $userId], 'queries' => null, 'http' => null]));
 

@@ -13,6 +13,7 @@ use SanderMuller\Stopwatch\RunLog\ExceptionDetailRenderer;
 use SanderMuller\Stopwatch\RunLog\MarkdownRunRecorder;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Stopwatch;
+use SanderMuller\Stopwatch\Tests\Support\Files;
 use SanderMuller\Stopwatch\Tests\TestCase;
 
 /**
@@ -175,7 +176,7 @@ final class MarkdownRunRecorderExceptionContextTest extends TestCase
         self::assertStringContainsString("ctx_user_code: '01'", $contents);
 
         // The reader decodes the quoted form back to the original string.
-        $files = glob($this->tempDir . '/*.md') ?: [];
+        $files = Files::glob($this->tempDir . '/*.md');
         $id = pathinfo((string) $files[0], PATHINFO_FILENAME);
         $run = $this->store->getRun($id);
         self::assertSame('01', $run['frontmatter']['ctx_user_code'] ?? null);
@@ -286,7 +287,7 @@ final class MarkdownRunRecorderExceptionContextTest extends TestCase
 
     private function onlyFile(): string
     {
-        $files = glob($this->tempDir . '/*.md') ?: [];
+        $files = Files::glob($this->tempDir . '/*.md');
         self::assertCount(1, $files, 'expected exactly one run-log file');
 
         return (string) file_get_contents($files[0]);

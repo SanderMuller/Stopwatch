@@ -4,10 +4,14 @@ namespace SanderMuller\Stopwatch\Tests\RunLog;
 
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\File;
+use SanderMuller\Stopwatch\RunLog\RunLogReader;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Tests\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+/**
+ * @phpstan-import-type RunSummary from RunLogReader
+ */
 final class CommandsTest extends TestCase
 {
     private string $tempDir;
@@ -18,7 +22,7 @@ final class CommandsTest extends TestCase
 
         $this->tempDir = sys_get_temp_dir() . '/stopwatch-cmd-' . bin2hex(random_bytes(6));
         config()->set('stopwatch.run_log.path', $this->tempDir);
-        $this->app->forgetInstance(RunLogStore::class);
+        $this->app()->forgetInstance(RunLogStore::class);
     }
 
     protected function tearDown(): void
@@ -30,18 +34,18 @@ final class CommandsTest extends TestCase
 
     public function test_list_warns_when_no_runs_recorded(): void
     {
-        $this->artisan('stopwatch:runs:list')
+        $this->command('stopwatch:runs:list')
             ->expectsOutputToContain('No runs recorded yet')
             ->assertSuccessful();
     }
 
     public function test_list_shows_recorded_runs(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture(['url' => '/admin/users', 'duration_ms' => 487]));
         $store->write('01HZBB0000000000000000000A', $this->fixture(['url' => '/api/products', 'duration_ms' => 120]));
 
-        $this->artisan('stopwatch:runs:list')
+        $this->command('stopwatch:runs:list')
             ->expectsOutputToContain('/admin/users')
             ->expectsOutputToContain('/api/products')
             ->assertSuccessful();
@@ -49,11 +53,11 @@ final class CommandsTest extends TestCase
 
     public function test_list_with_slow_filter_excludes_fast_runs(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture(['url' => '/slow', 'exceeds_slow_threshold' => true]));
         $store->write('01HZBB0000000000000000000A', $this->fixture(['url' => '/fast', 'exceeds_slow_threshold' => false]));
 
-        $this->artisan('stopwatch:runs:list', ['--slow' => true])
+        $this->command('stopwatch:runs:list', ['--slow' => true])
             ->expectsOutputToContain('/slow')
             ->doesntExpectOutputToContain('/fast')
             ->assertSuccessful();
@@ -61,15 +65,14 @@ final class CommandsTest extends TestCase
 
     public function test_list_with_format_json_emits_parseable_array(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture(['url' => '/admin/users', 'duration_ms' => 487]));
         $store->write('01HZBB0000000000000000000A', $this->fixture(['url' => '/api/products', 'duration_ms' => 120]));
 
         $output = $this->captureCommand('stopwatch:runs:list', ['--format' => 'json']);
 
-        /** @var mixed $decoded */
+        /** @var list<RunSummary> $decoded */
         $decoded = json_decode($output, associative: true);
-        self::assertIsArray($decoded);
         self::assertCount(2, $decoded);
         self::assertSame('01HZAA0000000000000000000A', $decoded[0]['id']);
         self::assertSame(487, $decoded[0]['frontmatter']['duration_ms']);
@@ -89,7 +92,7 @@ final class CommandsTest extends TestCase
 
     public function test_list_with_format_json_combines_with_filters(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture(['url' => '/slow', 'exceeds_slow_threshold' => true]));
         $store->write('01HZBB0000000000000000000A', $this->fixture(['url' => '/fast', 'exceeds_slow_threshold' => false]));
 
@@ -103,11 +106,11 @@ final class CommandsTest extends TestCase
 
     public function test_list_with_threw_filter_excludes_clean_runs(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture(['url' => '/crashed', 'threw' => true]));
         $store->write('01HZBB0000000000000000000A', $this->fixture(['url' => '/clean']));
 
-        $this->artisan('stopwatch:runs:list', ['--threw' => true])
+        $this->command('stopwatch:runs:list', ['--threw' => true])
             ->expectsOutputToContain('/crashed')
             ->doesntExpectOutputToContain('/clean')
             ->assertSuccessful();
@@ -115,14 +118,14 @@ final class CommandsTest extends TestCase
 
     public function test_list_surfaces_shortened_exception_class_for_threw_runs(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture([
             'url' => '/checkout',
             'threw' => true,
             'exception_class' => 'Illuminate\\Validation\\ValidationException',
         ]));
 
-        $this->artisan('stopwatch:runs:list')
+        $this->command('stopwatch:runs:list')
             // Class is shortened to its basename so the table column doesn't blow out.
             ->expectsOutputToContain('ValidationException')
             ->doesntExpectOutputToContain('Illuminate\\Validation\\ValidationException')
@@ -131,17 +134,17 @@ final class CommandsTest extends TestCase
 
     public function test_list_omits_exception_class_for_clean_runs(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture(['url' => '/healthy']));
 
-        $this->artisan('stopwatch:runs:list')
+        $this->command('stopwatch:runs:list')
             ->doesntExpectOutputToContain('Exception')
             ->assertSuccessful();
     }
 
     public function test_list_with_exception_class_filter_matches_short_name(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture([
             'url' => '/checkout',
             'threw' => true,
@@ -167,7 +170,7 @@ final class CommandsTest extends TestCase
 
     public function test_list_with_exception_class_filter_matches_fqcn(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture([
             'threw' => true,
             'exception_class' => 'Illuminate\\Validation\\ValidationException',
@@ -185,7 +188,7 @@ final class CommandsTest extends TestCase
 
     public function test_list_with_ctx_filter_excludes_non_matching(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture([
             'url' => '/admin/users',
             'ctx_tenant_id' => 'acme',
@@ -208,7 +211,7 @@ final class CommandsTest extends TestCase
 
     public function test_list_with_multiple_ctx_filters_all_must_match(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture([
             'ctx_tenant_id' => 'acme',
             'ctx_user_id' => '42',
@@ -231,10 +234,10 @@ final class CommandsTest extends TestCase
 
     public function test_show_prints_run_contents(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture(['url' => '/inspect-me']));
 
-        $this->artisan('stopwatch:runs:show', ['id' => '01HZAA0000000000000000000A'])
+        $this->command('stopwatch:runs:show', ['id' => '01HZAA0000000000000000000A'])
             ->expectsOutputToContain('/inspect-me')
             ->expectsOutputToContain('body contents')
             ->assertSuccessful();
@@ -242,19 +245,19 @@ final class CommandsTest extends TestCase
 
     public function test_show_returns_failure_for_unknown_id(): void
     {
-        $this->artisan('stopwatch:runs:show', ['id' => 'does-not-exist'])
+        $this->command('stopwatch:runs:show', ['id' => 'does-not-exist'])
             ->expectsOutputToContain('not found')
             ->assertFailed();
     }
 
     public function test_clear_with_keep_drops_oldest(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture());
         $store->write('01HZBB0000000000000000000A', $this->fixture());
         $store->write('01HZCC0000000000000000000A', $this->fixture());
 
-        $this->artisan('stopwatch:runs:clear', ['--keep' => 1, '--force' => true])
+        $this->command('stopwatch:runs:clear', ['--keep' => 1, '--force' => true])
             ->assertSuccessful();
 
         self::assertNotNull($store->getRunPath('01HZCC0000000000000000000A'));
@@ -264,11 +267,11 @@ final class CommandsTest extends TestCase
 
     public function test_clear_with_keep_prompts_for_confirmation(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture());
         $store->write('01HZBB0000000000000000000A', $this->fixture());
 
-        $this->artisan('stopwatch:runs:clear', ['--keep' => 1])
+        $this->command('stopwatch:runs:clear', ['--keep' => 1])
             ->expectsConfirmation('Keep only the most recent 1 run(s) and delete the rest?', 'no')
             ->expectsOutputToContain('Aborted')
             ->assertSuccessful();
@@ -279,14 +282,14 @@ final class CommandsTest extends TestCase
 
     public function test_clear_with_days_drops_old_files(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $oldId = $this->ulidAt((time() - (10 * 86400)) * 1000);
         $newId = $this->ulidAt(time() * 1000);
 
         $store->write($oldId, $this->fixture());
         $store->write($newId, $this->fixture());
 
-        $this->artisan('stopwatch:runs:clear', ['--days' => 7, '--force' => true])
+        $this->command('stopwatch:runs:clear', ['--days' => 7, '--force' => true])
             ->assertSuccessful();
 
         self::assertNull($store->getRunPath($oldId));
@@ -298,11 +301,11 @@ final class CommandsTest extends TestCase
      * the JSON-flag tests because the `expectsOutputToContain` matcher only checks
      * substrings, but JSON parsing requires the full output stream.
      *
-     * @param array<string, scalar|null> $parameters
+     * @param array<string, scalar|list<string>|null> $parameters
      */
     private function captureCommand(string $command, array $parameters = []): string
     {
-        $kernel = $this->app->make(Kernel::class);
+        $kernel = $this->app()->make(Kernel::class);
         $output = new BufferedOutput();
         $kernel->call($command, $parameters, $output);
 
@@ -324,10 +327,10 @@ final class CommandsTest extends TestCase
 
     public function test_clear_without_args_aborts_when_user_declines_confirmation(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture());
 
-        $this->artisan('stopwatch:runs:clear')
+        $this->command('stopwatch:runs:clear')
             ->expectsConfirmation('Delete ALL recorded Stopwatch runs?', 'no')
             ->expectsOutputToContain('Aborted')
             ->assertSuccessful();
@@ -337,11 +340,11 @@ final class CommandsTest extends TestCase
 
     public function test_clear_without_args_wipes_when_user_confirms(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture());
         $store->write('01HZBB0000000000000000000A', $this->fixture());
 
-        $this->artisan('stopwatch:runs:clear')
+        $this->command('stopwatch:runs:clear')
             ->expectsConfirmation('Delete ALL recorded Stopwatch runs?', 'yes')
             ->assertSuccessful();
 
@@ -351,11 +354,11 @@ final class CommandsTest extends TestCase
 
     public function test_clear_with_force_wipes_all(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->write('01HZAA0000000000000000000A', $this->fixture());
         $store->write('01HZBB0000000000000000000A', $this->fixture());
 
-        $this->artisan('stopwatch:runs:clear', ['--force' => true])
+        $this->command('stopwatch:runs:clear', ['--force' => true])
             ->assertSuccessful();
 
         self::assertNull($store->getRunPath('01HZAA0000000000000000000A'));

@@ -8,24 +8,23 @@ use SanderMuller\Stopwatch\FakeClock;
 use SanderMuller\Stopwatch\Notifications\StopwatchNotificationChannel;
 use SanderMuller\Stopwatch\RunLog\RunRecorder;
 use SanderMuller\Stopwatch\Stopwatch;
+use SanderMuller\Stopwatch\Tests\Support\CapturingRunRecorder;
 use SanderMuller\Stopwatch\Tests\TestCase;
 
 final class StopwatchRunLogIntegrationTest extends TestCase
 {
     public function test_recorder_fires_on_finish_with_resolved_context(): void
     {
-        $captured = null;
         $stopwatch = $this->makeStopwatch();
-        $stopwatch->recordRunsTo($this->makeRecorder(static function (Stopwatch $sw, array $ctx) use (&$captured): void {
-            $captured = $ctx;
-        }));
+        $recorder = new CapturingRunRecorder();
+        $stopwatch->recordRunsTo($recorder);
 
         $stopwatch->start();
         $stopwatch->checkpoint('Step');
         $stopwatch->withRunContext(['url' => '/x', 'method' => 'GET']);
         $stopwatch->finish();
 
-        self::assertSame(['url' => '/x', 'method' => 'GET'], $captured);
+        self::assertSame(['url' => '/x', 'method' => 'GET'], $recorder->context);
     }
 
     public function test_recorder_fires_only_once_when_finish_called_repeatedly(): void
@@ -108,51 +107,47 @@ final class StopwatchRunLogIntegrationTest extends TestCase
 
     public function test_context_providers_survive_reset_and_evaluate_at_finish(): void
     {
-        $captured = null;
         $stopwatch = $this->makeStopwatch();
 
         $stopwatch->pushRunContextProvider(static fn (): array => ['command' => 'app:reindex']);
-        $stopwatch->recordRunsTo($this->makeRecorder(static function (Stopwatch $sw, array $ctx) use (&$captured): void {
-            $captured = $ctx;
-        }));
+        $recorder = new CapturingRunRecorder();
+        $stopwatch->recordRunsTo($recorder);
 
         // start() → reset() → checkpoint(); provider evaluated at finish() so no race.
         $stopwatch->start();
         $stopwatch->checkpoint('Step');
         $stopwatch->finish();
 
-        self::assertSame(['command' => 'app:reindex'], $captured);
+        self::assertSame(['command' => 'app:reindex'], $recorder->context);
 
         // Second run — provider still wired.
-        $captured = null;
+        $recorder->context = null;
         $stopwatch->restart();
         $stopwatch->checkpoint('Again');
         $stopwatch->finish();
 
-        self::assertSame(['command' => 'app:reindex'], $captured);
+        self::assertSame(['command' => 'app:reindex'], $recorder->context);
     }
 
     public function test_with_run_context_overrides_provider_on_collision(): void
     {
-        $captured = null;
         $stopwatch = $this->makeStopwatch();
         $stopwatch->pushRunContextProvider(static fn (): array => ['url' => '/from-provider', 'method' => 'GET']);
-        $stopwatch->recordRunsTo($this->makeRecorder(static function (Stopwatch $sw, array $ctx) use (&$captured): void {
-            $captured = $ctx;
-        }));
+        $recorder = new CapturingRunRecorder();
+        $stopwatch->recordRunsTo($recorder);
 
         $stopwatch->start();
         $stopwatch->checkpoint('Step');
         $stopwatch->withRunContext(['url' => '/override']);
         $stopwatch->finish();
 
-        self::assertSame('/override', $captured['url']);
-        self::assertSame('GET', $captured['method']);
+        self::assertIsArray($recorder->context);
+        self::assertSame('/override', $recorder->context['url']);
+        self::assertSame('GET', $recorder->context['method']);
     }
 
     public function test_throwing_context_provider_does_not_block_recorders(): void
     {
-        $captured = null;
         $stopwatch = $this->makeStopwatch();
 
         // First provider throws, second provider sets `command` — recorder must still receive `command`.
@@ -160,48 +155,43 @@ final class StopwatchRunLogIntegrationTest extends TestCase
             throw new RuntimeException('provider boom');
         });
         $stopwatch->pushRunContextProvider(static fn (): array => ['command' => 'app:still-fires']);
-        $stopwatch->recordRunsTo($this->makeRecorder(static function (Stopwatch $sw, array $ctx) use (&$captured): void {
-            $captured = $ctx;
-        }));
+        $recorder = new CapturingRunRecorder();
+        $stopwatch->recordRunsTo($recorder);
 
         $stopwatch->start();
         $stopwatch->checkpoint('Step');
         $stopwatch->finish();
 
-        self::assertSame(['command' => 'app:still-fires'], $captured);
+        self::assertSame(['command' => 'app:still-fires'], $recorder->context);
     }
 
     public function test_with_run_context_cleared_between_runs(): void
     {
-        $captured = null;
         $stopwatch = $this->makeStopwatch();
-        $stopwatch->recordRunsTo($this->makeRecorder(static function (Stopwatch $sw, array $ctx) use (&$captured): void {
-            $captured = $ctx;
-        }));
+        $recorder = new CapturingRunRecorder();
+        $stopwatch->recordRunsTo($recorder);
 
         $stopwatch->start();
         $stopwatch->checkpoint('Step');
         $stopwatch->withRunContext(['url' => '/first']);
         $stopwatch->finish();
-        self::assertSame(['url' => '/first'], $captured);
+        self::assertSame(['url' => '/first'], $recorder->context);
 
         // Both reset() and finish() clear per-run context, so the second run starts clean —
         // even if the first run was abandoned mid-flight without finish().
-        $captured = null;
+        $recorder->context = null;
         $stopwatch->restart();
         $stopwatch->checkpoint('Step');
         $stopwatch->finish();
 
-        self::assertSame([], $captured);
+        self::assertSame([], $recorder->context);
     }
 
     public function test_with_run_context_cleared_on_restart_when_first_run_abandoned(): void
     {
-        $captured = null;
         $stopwatch = $this->makeStopwatch();
-        $stopwatch->recordRunsTo($this->makeRecorder(static function (Stopwatch $sw, array $ctx) use (&$captured): void {
-            $captured = $ctx;
-        }));
+        $recorder = new CapturingRunRecorder();
+        $stopwatch->recordRunsTo($recorder);
 
         $stopwatch->start();
         $stopwatch->checkpoint('First');
@@ -211,7 +201,7 @@ final class StopwatchRunLogIntegrationTest extends TestCase
         $stopwatch->checkpoint('Second');
         $stopwatch->finish();
 
-        self::assertSame([], $captured, 'context from the abandoned first run must not leak into the second');
+        self::assertSame([], $recorder->context, 'context from the abandoned first run must not leak into the second');
     }
 
     private function makeStopwatch(): Stopwatch

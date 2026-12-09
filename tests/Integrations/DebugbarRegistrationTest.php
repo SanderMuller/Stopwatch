@@ -42,7 +42,7 @@ final class DebugbarRegistrationTest extends TestCase
 
     public function test_collector_is_registered_on_debugbar_v4(): void
     {
-        $debugBar = $this->app->make(LaravelDebugbar::class);
+        $debugBar = $this->app()->make(LaravelDebugbar::class);
 
         self::assertTrue($debugBar->hasCollector(DebugbarCollector::NAME));
         self::assertInstanceOf(DebugbarCollector::class, $debugBar->getCollector(DebugbarCollector::NAME));
@@ -53,6 +53,6 @@ final class DebugbarRegistrationTest extends TestCase
         $this->forceEnable = false;
         $this->refreshApplication();
 
-        self::assertFalse($this->app->make(LaravelDebugbar::class)->hasCollector(DebugbarCollector::NAME));
+        self::assertFalse($this->app()->make(LaravelDebugbar::class)->hasCollector(DebugbarCollector::NAME));
     }
 }

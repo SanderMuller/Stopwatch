@@ -2,6 +2,7 @@
 
 namespace SanderMuller\Stopwatch\Tests\PHPStan;
 
+use PHPStan\Analyser\Error;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use SanderMuller\Stopwatch\PHPStan\NoProbeCallsRule;
@@ -30,8 +31,8 @@ final class NoProbeCallsRuleTest extends RuleTestCase
     {
         $errors = $this->gatherAnalyserErrors([__DIR__ . '/data/probe-calls.php']);
 
-        self::assertNotEmpty($errors);
-        self::assertSame(['stopwatch.probe'], array_values(array_unique(array_map(static fn ($error): ?string => $error->getIdentifier(), $errors))));
+        self::assertNotSame([], $errors);
+        self::assertSame(['stopwatch.probe'], array_values(array_unique(array_map(static fn (Error $error): ?string => $error->getIdentifier(), $errors))));
     }
 
     public function test_the_shipped_neon_registers_the_rule(): void

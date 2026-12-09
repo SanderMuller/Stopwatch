@@ -53,15 +53,15 @@ final class DebugbarCollectorTest extends TestCase
         $first = $data['measures'][0];
         self::assertSame('First', $first['label']);
         self::assertEquals(0, $first['relative_start']);
-        self::assertEquals(0.01, $first['relative_end']);
-        self::assertEquals(0.01, $first['duration']);
+        self::assertSame(0.01, $first['relative_end']);
+        self::assertSame(0.01, $first['duration']);
         self::assertSame('10ms', $first['duration_str']);
 
         $second = $data['measures'][1];
         self::assertSame('Second', $second['label']);
-        self::assertEquals(0.01, $second['relative_start']);
-        self::assertEquals(0.04, $second['relative_end']);
-        self::assertEquals(0.03, $second['duration']);
+        self::assertSame(0.01, $second['relative_start']);
+        self::assertSame(0.04, $second['relative_end']);
+        self::assertSame(0.03, $second['duration']);
         self::assertSame('30ms', $second['duration_str']);
     }
 
@@ -115,6 +115,7 @@ final class DebugbarCollectorTest extends TestCase
         $collector = new DebugbarCollector($stopwatch);
         $data = $collector->collect();
 
+        self::assertNotNull($stopwatch->startTime());
         $expectedStart = (float) $stopwatch->startTime()->format('U.u');
         self::assertSame($expectedStart, $data['start']);
         self::assertSame($expectedStart, $data['measures'][0]['start']);
@@ -174,9 +175,11 @@ final class DebugbarCollectorTest extends TestCase
         $widgets = $collector->getWidgets();
 
         self::assertArrayHasKey('stopwatch', $widgets);
+        self::assertArrayHasKey('widget', $widgets['stopwatch']);
         self::assertSame('PhpDebugBar.Widgets.TimelineWidget', $widgets['stopwatch']['widget']);
 
         self::assertArrayHasKey('stopwatch:badge', $widgets);
+        self::assertArrayHasKey('map', $widgets['stopwatch:badge']);
         self::assertSame('stopwatch.duration_str', $widgets['stopwatch:badge']['map']);
     }
 }

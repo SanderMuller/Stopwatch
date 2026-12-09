@@ -2,6 +2,7 @@
 
 namespace SanderMuller\Stopwatch\Tests\RunLog;
 
+use Illuminate\Log\Context\Repository;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
 use SanderMuller\Stopwatch\RunLog\ContextCapture;
@@ -175,11 +176,13 @@ final class ContextCaptureTest extends TestCase
     {
         // Swap the underlying repository with a stub that throws — exercise the catch path.
         Context::swap(new class {
+            /** @return array<string, mixed> */
             public function all(): array
             {
                 throw new \RuntimeException('facade boom');
             }
 
+            /** @param array<int, mixed> $args */
             public function __call(string $method, array $args): mixed
             {
                 return null;
@@ -190,7 +193,7 @@ final class ContextCaptureTest extends TestCase
 
         self::assertSame(['frontmatter_lines' => [], 'body' => []], $result);
 
-        Context::clearResolvedInstance(Context::getFacadeAccessor());
+        Context::clearResolvedInstance(Repository::class);
     }
 
     public function test_post_filter_empty_yields_empty_body(): void
@@ -239,7 +242,7 @@ final class ContextCaptureTest extends TestCase
         // "why didn't my expected key appear in the run-log?"
         Log::shouldReceive('debug')
             ->atLeast()->once()
-            ->with(\Mockery::pattern('/^Stopwatch context capture: non-scalar/'), \Mockery::on(static fn ($ctx): bool => isset($ctx['key']) && $ctx['key'] === 'rich'));
+            ->with(\Mockery::pattern('/^Stopwatch context capture: non-scalar/'), \Mockery::on(static fn (mixed $ctx): bool => is_array($ctx) && ($ctx['key'] ?? null) === 'rich'));
 
         Context::add('rich', ['nested' => 'data']);  // non-scalar with allow=[]
 

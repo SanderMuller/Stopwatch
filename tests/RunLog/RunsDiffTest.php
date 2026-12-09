@@ -8,6 +8,12 @@ use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Tests\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+/**
+ * The JSON form of RunDiff's Diff, limited to the keys these tests read. The
+ * command encodes a whole-number float such as -6.0 as -6, so it decodes as an int.
+ *
+ * @phpstan-type DecodedDiff array{rows: list<array{label: string, occurrence: int, change_ms: int|float, change_pct: int|float|null, queries_a: int|null, queries_b: int|null, metadata_changes: array<string, array{a: string, b: string}>}>, only_in_a: list<string>, only_in_b: list<string>}
+ */
 final class RunsDiffTest extends TestCase
 {
     private const string BEFORE = '01HZAA0000000000000000000A';
@@ -20,9 +26,9 @@ final class RunsDiffTest extends TestCase
     {
         parent::setUp();
 
-        $this->dir = sys_get_temp_dir() . '/stopwatch-diff-' . uniqid();
+        $this->dir = sys_get_temp_dir() . '/stopwatch-diff-' . bin2hex(random_bytes(8));
         config()->set('stopwatch.run_log.path', $this->dir);
-        $this->app->forgetInstance(RunLogStore::class);
+        $this->app()->forgetInstance(RunLogStore::class);
     }
 
     protected function tearDown(): void
@@ -48,9 +54,9 @@ final class RunsDiffTest extends TestCase
             ['Added', 1.0, [], null],
         ]);
 
+        /** @var DecodedDiff $diff */
         $diff = json_decode($this->runCommand('stopwatch:runs:diff', ['a' => self::BEFORE, 'b' => self::AFTER, '--format' => 'json']), true);
 
-        self::assertIsArray($diff);
         self::assertSame(['Load', 'Item', 'Item'], array_column($diff['rows'], 'label'));
         self::assertSame([1, 1, 2], array_column($diff['rows'], 'occurrence'));
         self::assertSame(-6, (int) $diff['rows'][0]['change_ms']);
@@ -76,10 +82,10 @@ final class RunsDiffTest extends TestCase
 
     public function test_a_run_without_a_stream_fails_with_a_hint(): void
     {
-        $this->app->make(RunLogStore::class)->write(self::BEFORE, "---\nid: " . self::BEFORE . "\nduration_ms: 1\n---\n");
+        $this->app()->make(RunLogStore::class)->write(self::BEFORE, "---\nid: " . self::BEFORE . "\nduration_ms: 1\n---\n");
         $this->stream(self::AFTER, [['Load', 4.0, [], null]]);
 
-        $this->artisan('stopwatch:runs:diff', ['a' => self::BEFORE, 'b' => self::AFTER])
+        $this->command('stopwatch:runs:diff', ['a' => self::BEFORE, 'b' => self::AFTER])
             ->expectsOutputToContain('has no JSONL stream. Record it with STOPWATCH_DEBUG=true.')
             ->assertFailed();
     }
@@ -88,7 +94,7 @@ final class RunsDiffTest extends TestCase
     {
         $this->stream(self::AFTER, [['Load', 4.0, [], null]]);
 
-        $this->artisan('stopwatch:runs:diff', ['a' => 'nope', 'b' => self::AFTER])
+        $this->command('stopwatch:runs:diff', ['a' => 'nope', 'b' => self::AFTER])
             ->expectsOutputToContain('Run [nope] not found.')
             ->assertFailed();
     }
@@ -98,7 +104,8 @@ final class RunsDiffTest extends TestCase
         $this->stream(self::BEFORE, [['Instant', 0.0, [], null]]);
         $this->stream(self::AFTER, [['Instant', 2.0, [], null]]);
 
-        $diff = (array) json_decode($this->runCommand('stopwatch:runs:diff', ['a' => self::BEFORE, 'b' => self::AFTER, '--format' => 'json']), true);
+        /** @var DecodedDiff $diff */
+        $diff = json_decode($this->runCommand('stopwatch:runs:diff', ['a' => self::BEFORE, 'b' => self::AFTER, '--format' => 'json']), true);
 
         self::assertNull($diff['rows'][0]['change_pct']);
         self::assertStringContainsString('| Instant | 0ms | 2ms | +2ms |', $this->runCommand('stopwatch:runs:diff', ['a' => self::BEFORE, 'b' => self::AFTER]));
@@ -106,7 +113,7 @@ final class RunsDiffTest extends TestCase
 
     public function test_diff_latest_without_runs_fails(): void
     {
-        $this->artisan('stopwatch:runs:diff', ['a' => 'latest', 'b' => 'latest'])
+        $this->command('stopwatch:runs:diff', ['a' => 'latest', 'b' => 'latest'])
             ->expectsOutputToContain('No runs recorded yet.')
             ->assertFailed();
     }
@@ -116,7 +123,7 @@ final class RunsDiffTest extends TestCase
      */
     private function stream(string $id, array $checkpoints): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
         $store->appendLine($id, (string) json_encode(['type' => 'start', 'run' => $id]));
 
         foreach ($checkpoints as $i => [$label, $delta, $metadata, $queries]) {
@@ -138,7 +145,7 @@ final class RunsDiffTest extends TestCase
     private function runCommand(string $command, array $parameters = []): string
     {
         $output = new BufferedOutput();
-        $this->app->make(Kernel::class)->call($command, $parameters, $output);
+        $this->app()->make(Kernel::class)->call($command, $parameters, $output);
 
         return $output->fetch();
     }

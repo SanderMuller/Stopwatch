@@ -5,25 +5,60 @@ includes:
     - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
 
+rules:
+    # Hand-picked symplify/phpstan-rules rules (its rule sets are off, see
+    # parameters.symplify).
+    - Symplify\PHPStanRules\Rules\StringFileAbsolutePathExistsRule
+    - Symplify\PHPStanRules\Rules\Complexity\NoArrayMapWithArrayCallableRule
+    - Symplify\PHPStanRules\Rules\Complexity\ForbiddenArrayMethodCallRule
+    - Symplify\PHPStanRules\Rules\ForbiddenMultipleClassLikeInOneFileRule
+    - Symplify\PHPStanRules\Rules\NoDynamicNameRule
+    - Symplify\PHPStanRules\Rules\NoGlobalConstRule
+    - Symplify\PHPStanRules\Rules\PreventParentMethodVisibilityOverrideRule
+    - Symplify\PHPStanRules\Rules\Enum\RequireUniqueEnumConstantRule
+    - Symplify\PHPStanRules\Rules\UppercaseConstantRule
+    - Symplify\PHPStanRules\Rules\PHPUnit\PublicStaticDataProviderRule
+    - Symplify\PHPStanRules\Rules\Explicit\NoMissingVariableDimFetchRule
+
 parameters:
     tmpDir: .cache/phpstan
 
+    # symplify/phpstan-rules turns these rule sets on by default.
+    symplify:
+        naming: false
+        complexity: false
+        configurable: false
+        static: false
+        modern: false
+        symfony: false
+        symfonyConfig: false
+        doctrine: false
+        collections: false
+        phpunit: false
+
     paths:
         - src
+        - tests
+        - workbench
+
+    excludePaths:
+        # Input file for NoProbeCallsRuleTest. It calls probe() on nullable and
+        # mixed receivers on purpose, which level max reports.
+        - tests/PHPStan/data
 
     type_coverage:
         return: 100
         param: 100
         property: 100
         constant: 100
-        # also, how many files has declare strict types
-        declare: 100
 
     type_perfect:
-        null_over_false: true
         no_mixed: true
-        narrow_param: false
+        narrow_param: true
         narrow_return: true
+        no_param_type_removal: true
+        no_isset_on_object: true
+        no_empty_on_object: true
 
     cognitive_complexity:
         class: 17
@@ -38,5 +73,12 @@ parameters:
 
     # Optional for having a clickable link to PHPStorm
     editorUrl: 'phpstorm://open?file=%%file%%&line=%%line%%'
+
+    # Off at every level, and phpstan-strict-rules does not set them.
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    checkTooWideParameterOutInProtectedAndPublicMethods: true
+    checkTooWideThrowTypesInProtectedAndPublicMethods: true
+    reportAlwaysTrueInLastCondition: true
+    reportAnyTypeWideningInVarTag: true
 
     treatPhpDocTypesAsCertain: false

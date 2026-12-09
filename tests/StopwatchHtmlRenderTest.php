@@ -4,7 +4,6 @@ namespace SanderMuller\Stopwatch\Tests;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\HtmlString;
 use SanderMuller\Stopwatch\FakeClock;
 use SanderMuller\Stopwatch\Stopwatch;
 use SanderMuller\Stopwatch\StopwatchCheckpoint;
@@ -24,7 +23,6 @@ final class StopwatchHtmlRenderTest extends TestCase
         $stopwatch->checkpoint('C2');
 
         $htmlString = $stopwatch->render();
-        self::assertInstanceOf(HtmlString::class, $htmlString);
         $out = (string) $htmlString;
         self::assertStringContainsString('Total', $out);
         self::assertStringContainsString('C1', $out);
@@ -338,7 +336,9 @@ final class StopwatchHtmlRenderTest extends TestCase
             ],
         );
 
-        $out = StopwatchCheckpointHtmlRenderer::row($col->first(), 200.0, 50, '#000', 0);
+        $checkpoint = $col->first();
+        self::assertNotNull($checkpoint);
+        $out = StopwatchCheckpointHtmlRenderer::row($checkpoint, 200.0, 50, '#000', 0);
 
         // Chip in metric stack — icon prefix + count, no letter suffix
         self::assertMatchesRegularExpression('/<svg[^>]*>.*?<\/svg>5 · /s', $out);
@@ -386,7 +386,9 @@ final class StopwatchHtmlRenderTest extends TestCase
             queryCalls: [],
         );
 
-        $out = StopwatchCheckpointHtmlRenderer::row($col->first(), 5.0, 50, '#000', 0);
+        $checkpoint = $col->first();
+        self::assertNotNull($checkpoint);
+        $out = StopwatchCheckpointHtmlRenderer::row($checkpoint, 5.0, 50, '#000', 0);
 
         // No chip, no tip detail line for either tracker on this row.
         self::assertStringNotContainsString('0q', $out);
@@ -421,7 +423,9 @@ final class StopwatchHtmlRenderTest extends TestCase
             ],
         );
 
-        $out = StopwatchCheckpointHtmlRenderer::row($col->first(), 320.0, 50, '#000', 0);
+        $checkpoint = $col->first();
+        self::assertNotNull($checkpoint);
+        $out = StopwatchCheckpointHtmlRenderer::row($checkpoint, 320.0, 50, '#000', 0);
 
         self::assertStringContainsString('class="sw-expansion"', $out);
         self::assertStringContainsString('display:none', $out); // hidden by default
@@ -560,7 +564,7 @@ final class StopwatchHtmlRenderTest extends TestCase
         $stopwatch->checkpoint('Render café — déjà vu');
 
         $out = (string) $stopwatch->render();
-        if (! preg_match('/data-sw-md="([A-Za-z0-9+\\/=]+)"/', $out, $m)) {
+        if (preg_match('/data-sw-md="([A-Za-z0-9+\\/=]+)"/', $out, $m) !== 1) {
             self::fail('Expected base64-encoded markdown payload on the card root.');
         }
         $decoded = base64_decode($m[1], true);

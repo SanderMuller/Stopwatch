@@ -8,6 +8,27 @@ use Illuminate\Contracts\Support\Arrayable;
 use Stringable;
 
 /**
+ * @phpstan-type CheckpointArray array{
+ *     label: string,
+ *     time: string,
+ *     metadata: array<array-key, mixed>|null,
+ *     totalTimeElapsedMs: int,
+ *     totalTimeElapsedFormatted: string,
+ *     timeSinceLastCheckpointMs: int,
+ *     timeSinceLastCheckpointFormatted: string,
+ *     queryCount: int|null,
+ *     queryTimeMs: float|null,
+ *     memoryUsage: int|null,
+ *     memoryDelta: int|null,
+ *     memoryPeak: int|null,
+ *     httpCount: int|null,
+ *     httpTimeMs: float|null,
+ *     httpCalls: list<array{method: string, url: string, status: int, durationMs: float}>|null,
+ *     queryCalls: list<array{sql: string, bindings: array<array-key, mixed>, durationMs: float}>|null,
+ *     probe: bool,
+ *     location: string|null,
+ * }
+ *
  * @implements Arrayable<string, mixed>
  */
 final readonly class StopwatchCheckpoint implements Arrayable
@@ -122,26 +143,7 @@ final readonly class StopwatchCheckpoint implements Arrayable
     }
 
     /**
-     * @return array{
-     *     label: string,
-     *     time: string,
-     *     metadata: array<array-key, mixed>|null,
-     *     totalTimeElapsedMs: int,
-     *     totalTimeElapsedFormatted: string,
-     *     timeSinceLastCheckpointMs: int,
-     *     timeSinceLastCheckpointFormatted: string,
-     *     queryCount: int|null,
-     *     queryTimeMs: float|null,
-     *     memoryUsage: int|null,
-     *     memoryDelta: int|null,
-     *     memoryPeak: int|null,
-     *     httpCount: int|null,
-     *     httpTimeMs: float|null,
-     *     httpCalls: list<array{method: string, url: string, status: int, durationMs: float}>|null,
-     *     queryCalls: list<array{sql: string, bindings: array<array-key, mixed>, durationMs: float}>|null,
-     *     probe: bool,
-     *     location: string|null,
-     * }
+     * @return CheckpointArray
      */
     public function toArray(): array
     {

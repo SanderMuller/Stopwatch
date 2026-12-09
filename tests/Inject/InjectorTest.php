@@ -105,7 +105,7 @@ final class InjectorTest extends TestCase
 
     public function test_renderer_emits_collapsed_pills_and_panel(): void
     {
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->checkpoint('First');
         $stopwatch->checkpoint('Second');
@@ -127,7 +127,7 @@ final class InjectorTest extends TestCase
     {
         config(['stopwatch.inject.slow_request_threshold_ms' => 500]);
 
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->withMemoryTracking()->withQueryTracking()->withHttpTracking()->start();
         DB::select('SELECT 1');
         $stopwatch->checkpoint('Only');
@@ -147,7 +147,7 @@ final class InjectorTest extends TestCase
 
     public function test_renderer_ships_the_css_the_tooltips_depend_on(): void
     {
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->finish();
 
@@ -163,7 +163,7 @@ final class InjectorTest extends TestCase
     {
         config(['stopwatch.inject.slow_request_threshold_ms' => 0]);
 
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->checkpoint('Only');
         $stopwatch->finish();
@@ -178,7 +178,7 @@ final class InjectorTest extends TestCase
     {
         config(['stopwatch.inject.slow_request_threshold_ms' => 0]);
 
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->checkpoint('Only');
         $stopwatch->finish();
@@ -193,7 +193,7 @@ final class InjectorTest extends TestCase
     {
         config(['stopwatch.inject.position' => 'top-left']);
 
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->finish();
 
@@ -206,7 +206,7 @@ final class InjectorTest extends TestCase
     {
         config(['stopwatch.inject.position' => 'middle-of-page']);
 
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->finish();
 
@@ -217,7 +217,7 @@ final class InjectorTest extends TestCase
 
     private function makeInjector(): StopwatchInjector
     {
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
         $stopwatch->start();
         $stopwatch->finish();
 

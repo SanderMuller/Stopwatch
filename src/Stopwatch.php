@@ -26,6 +26,8 @@ use SanderMuller\Stopwatch\RunLog\RunEndReason;
 use Stringable;
 
 /**
+ * @phpstan-import-type CheckpointArray from StopwatchCheckpoint
+ *
  * @implements Arrayable<string, mixed>
  * @phpstan-ignore complexity.classLike
  */
@@ -1427,7 +1429,7 @@ final class Stopwatch implements Arrayable, Htmlable, Jsonable, Stringable
      * @return array{
      *     startTime: non-falsy-string|null,
      *     endTime: non-falsy-string|null,
-     *     checkpoints: array<array-key, mixed>,
+     *     checkpoints: array<array-key, CheckpointArray>,
      *     totalRunDuration: string,
      *     totalRunDurationMs: int,
      * }
@@ -1441,7 +1443,7 @@ final class Stopwatch implements Arrayable, Htmlable, Jsonable, Stringable
         return [
             'startTime' => $this->startTime?->format('H:i:s.u'),
             'endTime' => $this->endTime?->format('H:i:s.u'),
-            'checkpoints' => $this->checkpoints->toArray(),
+            'checkpoints' => array_map(static fn (StopwatchCheckpoint $checkpoint): array => $checkpoint->toArray(), $this->checkpoints->all()),
             'totalRunDuration' => round($totalMs, 1) . 'ms',
             'totalRunDurationMs' => (int) round($totalMs),
         ];

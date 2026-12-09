@@ -11,6 +11,7 @@ use SanderMuller\Stopwatch\RunLog\ConsoleCommandContextProvider;
 use SanderMuller\Stopwatch\RunLog\MarkdownRunRecorder;
 use SanderMuller\Stopwatch\RunLog\RunLogStore;
 use SanderMuller\Stopwatch\Stopwatch;
+use SanderMuller\Stopwatch\Tests\Support\Files;
 use SanderMuller\Stopwatch\Tests\TestCase;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -19,7 +20,7 @@ final class ServiceProviderRunLogTest extends TestCase
 {
     public function test_run_log_disabled_by_default(): void
     {
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
 
         // Without enabling, recorders list stays empty — context resolution returns nothing.
         self::assertSame([], $stopwatch->resolveRunContext());
@@ -27,16 +28,16 @@ final class ServiceProviderRunLogTest extends TestCase
 
     public function test_run_log_singletons_resolvable(): void
     {
-        self::assertInstanceOf(RunLogStore::class, $this->app->make(RunLogStore::class));
-        self::assertInstanceOf(MarkdownRunRecorder::class, $this->app->make(MarkdownRunRecorder::class));
-        self::assertInstanceOf(ConsoleCommandContextProvider::class, $this->app->make(ConsoleCommandContextProvider::class));
+        self::assertInstanceOf(RunLogStore::class, $this->app()->make(RunLogStore::class));
+        self::assertInstanceOf(MarkdownRunRecorder::class, $this->app()->make(MarkdownRunRecorder::class));
+        self::assertInstanceOf(ConsoleCommandContextProvider::class, $this->app()->make(ConsoleCommandContextProvider::class));
     }
 
     public function test_run_log_path_defaults_to_storage_subdirectory(): void
     {
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
 
-        self::assertSame($this->app->storagePath('stopwatch/runs'), $store->path());
+        self::assertSame($this->app()->storagePath('stopwatch/runs'), $store->path());
     }
 
     public function test_run_log_path_overridable_via_config(): void
@@ -44,10 +45,10 @@ final class ServiceProviderRunLogTest extends TestCase
         $tempDir = sys_get_temp_dir() . '/stopwatch-config-' . bin2hex(random_bytes(4));
 
         // Force singleton rebuild by re-binding.
-        $this->app->forgetInstance(RunLogStore::class);
+        $this->app()->forgetInstance(RunLogStore::class);
         config()->set('stopwatch.run_log.path', $tempDir);
 
-        $store = $this->app->make(RunLogStore::class);
+        $store = $this->app()->make(RunLogStore::class);
 
         self::assertSame($tempDir, $store->path());
     }
@@ -68,14 +69,14 @@ final class ServiceProviderRunLogTest extends TestCase
         config()->set('stopwatch.run_log', $removeKey ? Arr::except($runLog, 'min_duration_ms') : ['min_duration_ms' => null] + $runLog);
 
         try {
-            $stopwatch = $this->app->make(Stopwatch::class);
-            $stopwatch->recordRunsTo($this->app->make(MarkdownRunRecorder::class));
+            $stopwatch = $this->app()->make(Stopwatch::class);
+            $stopwatch->recordRunsTo($this->app()->make(MarkdownRunRecorder::class));
 
             $stopwatch->start();
             $stopwatch->checkpoint('Fast');
             $stopwatch->finish();
 
-            self::assertSame([], glob($tempDir . '/*.md') ?: [], 'a run under 50ms must be skipped');
+            self::assertSame([], Files::glob($tempDir . '/*.md'), 'a run under 50ms must be skipped');
         } finally {
             File::deleteDirectory($tempDir);
         }
@@ -85,16 +86,16 @@ final class ServiceProviderRunLogTest extends TestCase
     {
         config()->set('stopwatch.run_log.enabled', true);
         config()->set('stopwatch.run_log.min_duration_ms', 0);
-        $this->app->forgetInstance(Stopwatch::class);
-        $this->app->forgetInstance(ConsoleCommandContextProvider::class);
+        $this->app()->forgetInstance(Stopwatch::class);
+        $this->app()->forgetInstance(ConsoleCommandContextProvider::class);
 
-        $stopwatch = $this->app->make(Stopwatch::class);
+        $stopwatch = $this->app()->make(Stopwatch::class);
 
         // Simulate the artisan event the provider listens for.
-        $this->app->make('events')->dispatch(new CommandStarting(
+        $this->app()->make('events')->dispatch(new CommandStarting(
             'app:reindex',
-            $this->createStub(InputInterface::class),
-            $this->createStub(OutputInterface::class),
+            self::createStub(InputInterface::class),
+            self::createStub(OutputInterface::class),
         ));
 
         // Even after start() → reset() the command context survives because the provider
@@ -114,8 +115,8 @@ final class ServiceProviderRunLogTest extends TestCase
         $tempDir = $this->makeTempStore();
 
         try {
-            $stopwatch = $this->app->make(Stopwatch::class);
-            $recorder = $this->app->make(MarkdownRunRecorder::class);
+            $stopwatch = $this->app()->make(Stopwatch::class);
+            $recorder = $this->app()->make(MarkdownRunRecorder::class);
             $stopwatch->recordRunsTo($recorder);
 
             $stopwatch->start();
@@ -143,11 +144,11 @@ final class ServiceProviderRunLogTest extends TestCase
         config()->set('stopwatch.run_log.options.exceptions.message_max_chars', 5);
         config()->set('stopwatch.run_log.options.exceptions.trace_frames', 0);
         config()->set('stopwatch.run_log.options.context.value_max_bytes', 32);
-        $this->app->forgetInstance(MarkdownRunRecorder::class);
+        $this->app()->forgetInstance(MarkdownRunRecorder::class);
 
         try {
-            $stopwatch = $this->app->make(Stopwatch::class);
-            $recorder = $this->app->make(MarkdownRunRecorder::class);
+            $stopwatch = $this->app()->make(Stopwatch::class);
+            $recorder = $this->app()->make(MarkdownRunRecorder::class);
             $stopwatch->recordRunsTo($recorder);
 
             $stopwatch->start();
@@ -174,11 +175,11 @@ final class ServiceProviderRunLogTest extends TestCase
         config()->set('stopwatch.run_log.options.context.deny', ['dropped']);
         config()->set('stopwatch.run_log.options.context.mask', ['secret']);
         config()->set('stopwatch.run_log.options.context.frontmatter_keys', ['kept']);
-        $this->app->forgetInstance(MarkdownRunRecorder::class);
+        $this->app()->forgetInstance(MarkdownRunRecorder::class);
 
         try {
-            $stopwatch = $this->app->make(Stopwatch::class);
-            $stopwatch->recordRunsTo($this->app->make(MarkdownRunRecorder::class));
+            $stopwatch = $this->app()->make(Stopwatch::class);
+            $stopwatch->recordRunsTo($this->app()->make(MarkdownRunRecorder::class));
 
             Context::add('kept', 'visible');
             Context::add('dropped', 'gone');  // denied AFTER allow
@@ -208,9 +209,9 @@ final class ServiceProviderRunLogTest extends TestCase
         config()->set('stopwatch.run_log.options.exceptions.mask_message_matching', 'not-an-array');
         config()->set('stopwatch.run_log.options.context.allow', 42);
         config()->set('stopwatch.run_log.options.context.value_max_bytes', 'not-a-number');
-        $this->app->forgetInstance(MarkdownRunRecorder::class);
+        $this->app()->forgetInstance(MarkdownRunRecorder::class);
 
-        $recorder = $this->app->make(MarkdownRunRecorder::class);
+        $recorder = $this->app()->make(MarkdownRunRecorder::class);
 
         self::assertInstanceOf(MarkdownRunRecorder::class, $recorder);
     }
@@ -221,8 +222,8 @@ final class ServiceProviderRunLogTest extends TestCase
         config()->set('stopwatch.run_log.path', $tempDir);
         config()->set('stopwatch.run_log.min_duration_ms', 0);
         config()->set('stopwatch.run_log.skip_empty', false);
-        $this->app->forgetInstance(RunLogStore::class);
-        $this->app->forgetInstance(MarkdownRunRecorder::class);
+        $this->app()->forgetInstance(RunLogStore::class);
+        $this->app()->forgetInstance(MarkdownRunRecorder::class);
         Context::flush();
 
         return $tempDir;
@@ -230,7 +231,7 @@ final class ServiceProviderRunLogTest extends TestCase
 
     private function onlyFile(string $tempDir): string
     {
-        $files = glob($tempDir . '/*.md') ?: [];
+        $files = Files::glob($tempDir . '/*.md');
         self::assertCount(1, $files, 'expected exactly one run-log file');
 
         return (string) file_get_contents($files[0]);

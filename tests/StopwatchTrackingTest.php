@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Events\ConnectionFailed;
 use Illuminate\Http\Client\Events\RequestSending;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use SanderMuller\Stopwatch\FakeClock;
 use SanderMuller\Stopwatch\Stopwatch;
 use SanderMuller\Stopwatch\StopwatchMiddleware;
@@ -44,6 +45,7 @@ final class StopwatchTrackingTest extends TestCase
 
         self::assertSame(1, $checkpoint['queryCount']);
         self::assertSame(0.0, $checkpoint['queryTimeMs']);
+        self::assertNotNull($checkpoint['queryCalls']);
         self::assertSame(0.0, $checkpoint['queryCalls'][0]['durationMs']);
     }
 
@@ -58,6 +60,7 @@ final class StopwatchTrackingTest extends TestCase
         $data = stopwatch()->toArray();
         $calls = $data['checkpoints'][0]['queryCalls'];
 
+        self::assertNotNull($calls);
         self::assertCount(2, $calls);
         self::assertSame('SELECT ?', $calls[0]['sql']);
         self::assertSame([42], $calls[0]['bindings']);
@@ -78,6 +81,7 @@ final class StopwatchTrackingTest extends TestCase
         $data = stopwatch()->toArray();
 
         self::assertSame(65, $data['checkpoints'][0]['queryCount']);
+        self::assertNotNull($data['checkpoints'][0]['queryCalls']);
         self::assertCount(50, $data['checkpoints'][0]['queryCalls']);
     }
 
@@ -115,16 +119,13 @@ final class StopwatchTrackingTest extends TestCase
         $stopwatch = Stopwatch::new(clock: new FakeClock());
         $stopwatch->withMemoryTracking()->start();
 
-        $dummy = str_repeat('x', 1024);
-        $stopwatch->checkpoint('After alloc');
+        $stopwatch->checkpoint('Measured');
 
         $data = $stopwatch->toArray();
 
         self::assertIsInt($data['checkpoints'][0]['memoryUsage']);
         self::assertIsInt($data['checkpoints'][0]['memoryDelta']);
         self::assertIsInt($data['checkpoints'][0]['memoryPeak']);
-
-        unset($dummy);
     }
 
     public function test_without_memory_tracking_no_memory_data(): void
@@ -160,6 +161,7 @@ final class StopwatchTrackingTest extends TestCase
 
         // Only the post-re-enable query should be visible — the count + the calls list must agree.
         self::assertSame(1, $data['checkpoints'][0]['queryCount']);
+        self::assertNotNull($calls);
         self::assertCount(1, $calls);
         self::assertSame('SELECT 3', $calls[0]['sql']);
     }
@@ -189,6 +191,7 @@ final class StopwatchTrackingTest extends TestCase
 
         self::assertSame(0, $data['checkpoints'][0]['httpCount'], 'No completed call yet at first checkpoint');
         self::assertSame(1, $data['checkpoints'][1]['httpCount']);
+        self::assertNotNull($data['checkpoints'][1]['httpCalls']);
         self::assertSame(130.0, $data['checkpoints'][1]['httpCalls'][0]['durationMs'], 'Total elapsed = 50 + 80 = 130ms');
     }
 
@@ -199,7 +202,7 @@ final class StopwatchTrackingTest extends TestCase
 
         $result = $stopwatch->withQueryTracking();
 
-        self::assertInstanceOf(Stopwatch::class, $result);
+        self::assertSame($stopwatch, $result);
     }
 
     public function test_disabled_stopwatch_skips_memory_tracking(): void
@@ -209,7 +212,7 @@ final class StopwatchTrackingTest extends TestCase
 
         $result = $stopwatch->withMemoryTracking();
 
-        self::assertInstanceOf(Stopwatch::class, $result);
+        self::assertSame($stopwatch, $result);
     }
 
     public function test_with_http_tracking_captures_call_count_and_summary(): void
@@ -232,10 +235,12 @@ final class StopwatchTrackingTest extends TestCase
         $data = stopwatch()->toArray();
 
         self::assertSame(2, $data['checkpoints'][0]['httpCount']);
+        self::assertNotNull($data['checkpoints'][0]['httpCalls']);
         self::assertCount(2, $data['checkpoints'][0]['httpCalls']);
         self::assertSame('GET', $data['checkpoints'][0]['httpCalls'][0]['method']);
         self::assertSame(200, $data['checkpoints'][0]['httpCalls'][0]['status']);
         self::assertSame(1, $data['checkpoints'][1]['httpCount']);
+        self::assertNotNull($data['checkpoints'][1]['httpCalls']);
         self::assertSame(500, $data['checkpoints'][1]['httpCalls'][0]['status']);
     }
 
@@ -287,6 +292,7 @@ final class StopwatchTrackingTest extends TestCase
         $data = stopwatch()->toArray();
 
         self::assertSame(65, $data['checkpoints'][0]['httpCount']);
+        self::assertNotNull($data['checkpoints'][0]['httpCalls']);
         self::assertCount(50, $data['checkpoints'][0]['httpCalls']);
     }
 
@@ -309,6 +315,7 @@ final class StopwatchTrackingTest extends TestCase
         $data = stopwatch()->toArray();
 
         self::assertSame(1, $data['checkpoints'][0]['httpCount']);
+        self::assertNotNull($data['checkpoints'][0]['httpCalls']);
         self::assertSame(0, $data['checkpoints'][0]['httpCalls'][0]['status']);
     }
 
@@ -331,6 +338,7 @@ final class StopwatchTrackingTest extends TestCase
 
         $data = $stopwatch->toArray();
 
+        self::assertNotNull($data['checkpoints'][0]['httpCalls']);
         self::assertSame(120.0, $data['checkpoints'][0]['httpCalls'][0]['durationMs']);
     }
 
@@ -344,6 +352,7 @@ final class StopwatchTrackingTest extends TestCase
         stopwatch()->checkpoint('After call');
 
         $data = stopwatch()->toArray();
+        self::assertNotNull($data['checkpoints'][0]['httpCalls']);
         $url = $data['checkpoints'][0]['httpCalls'][0]['url'];
 
         self::assertSame('https://api.example.com/users', $url);
@@ -357,7 +366,7 @@ final class StopwatchTrackingTest extends TestCase
 
         $result = $stopwatch->withHttpTracking();
 
-        self::assertInstanceOf(Stopwatch::class, $result);
+        self::assertSame($stopwatch, $result);
     }
 
     public function test_with_http_tracking_listener_is_idempotent(): void
@@ -385,7 +394,6 @@ final class StopwatchTrackingTest extends TestCase
 
         DB::select('SELECT 1');
         Http::get('https://api.example.com/a');
-        $dummy = str_repeat('x', 1024);
         $stopwatch->checkpoint('All three');
 
         $data = $stopwatch->toArray();
@@ -393,8 +401,6 @@ final class StopwatchTrackingTest extends TestCase
         self::assertSame(1, $data['checkpoints'][0]['queryCount']);
         self::assertSame(1, $data['checkpoints'][0]['httpCount']);
         self::assertIsInt($data['checkpoints'][0]['memoryUsage']);
-
-        unset($dummy);
     }
 
     public function test_to_server_timing_with_checkpoints(): void
@@ -441,8 +447,7 @@ final class StopwatchTrackingTest extends TestCase
 
     public function test_middleware_sets_server_timing_header_when_started_by_user(): void
     {
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::class)
+        Route::middleware(StopwatchMiddleware::class)
             ->get('/test-timing', static function (): string {
                 stopwatch()->checkpoint('Controller');
 
@@ -460,8 +465,7 @@ final class StopwatchTrackingTest extends TestCase
 
     public function test_middleware_auto_starts_when_configured(): void
     {
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::autoStart())
+        Route::middleware(StopwatchMiddleware::autoStart())
             ->get('/test-autostart', static function (): string {
                 stopwatch()->checkpoint('Controller');
 
@@ -479,8 +483,7 @@ final class StopwatchTrackingTest extends TestCase
 
     public function test_middleware_skips_header_when_not_started(): void
     {
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::class)
+        Route::middleware(StopwatchMiddleware::class)
             ->get('/test-not-started', static fn (): string => 'ok');
 
         $response = $this->get('/test-not-started');
@@ -491,10 +494,9 @@ final class StopwatchTrackingTest extends TestCase
 
     public function test_middleware_skips_header_when_disabled(): void
     {
-        $this->app->make(Stopwatch::class)->disable();
+        $this->app()->make(Stopwatch::class)->disable();
 
-        $this->app->make('router')
-            ->middleware(StopwatchMiddleware::class)
+        Route::middleware(StopwatchMiddleware::class)
             ->get('/test-disabled', static fn (): string => 'ok');
 
         $response = $this->get('/test-disabled');
@@ -565,6 +567,7 @@ final class StopwatchTrackingTest extends TestCase
 
         $bigBuffer = str_repeat('x', 256 * 1024);
         $stopwatch->checkpoint('Allocated');
+        self::assertSame(256 * 1024, strlen($bigBuffer));
 
         // Free the buffer — per-checkpoint sum-of-deltas would still show a positive
         // bump from the alloc-then-free; whole-run end-minus-start should net out closer to zero.

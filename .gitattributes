@@ -19,7 +19,9 @@
 .junie/ export-ignore
 .kiro/ export-ignore
 .mcp.json export-ignore
+.phpunit.cache export-ignore
 AGENTS.md export-ignore
+CHANGELOG.md export-ignore
 CLAUDE.md export-ignore
 composer.lock export-ignore
 GEMINI.md export-ignore
@@ -28,7 +30,9 @@ phpstan.neon.dist export-ignore
 phpunit.xml export-ignore
 pint.json export-ignore
 rector.php export-ignore
+testbench.yaml export-ignore
 tests/ export-ignore
+workbench/ export-ignore
 # <<< package-boost (managed) <<<
 
 # Project-specific export-ignores (outside managed block).
@@ -38,9 +42,8 @@ docs/                   export-ignore
 .windsurfrules          export-ignore
 CONTRIBUTING.md         export-ignore
 RELEASE_NOTES_*.md      export-ignore
+rendered-stopwatch.png  export-ignore
 UPGRADING.md            export-ignore
 index.php               export-ignore
 snap.php                export-ignore
 structarmed.php         export-ignore
-testbench.yaml          export-ignore
-workbench/              export-ignore

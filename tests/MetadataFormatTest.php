@@ -102,7 +102,8 @@ final class MetadataFormatTest extends TestCase
         $params = (new DebugbarCollector($stopwatch))->collect()['measures'][0]['params'];
 
         self::assertSame('[7,8]', $params['ids']);
-        self::assertSame(201, mb_strlen((string) $params['blob']));
+        self::assertIsString($params['blob']);
+        self::assertSame(201, mb_strlen($params['blob']));
     }
 
     public function test_dump_output_dumps_the_metadata_array(): void
@@ -134,9 +135,10 @@ final class MetadataFormatTest extends TestCase
         DB::select('SELECT ?, ?, ?', [new DateTimeImmutable('2026-10-05 14:11:56'), false, true]);
         stopwatch()->checkpoint('After query');
 
-        $bindings = stopwatch()->toArray()['checkpoints'][0]['queryCalls'][0]['bindings'];
+        $queryCalls = stopwatch()->toArray()['checkpoints'][0]['queryCalls'];
 
-        self::assertSame(['2026-10-05 14:11:56', 0, 1], $bindings);
+        self::assertNotNull($queryCalls);
+        self::assertSame(['2026-10-05 14:11:56', 0, 1], $queryCalls[0]['bindings']);
     }
 
     public function test_run_log_sql_detail_keeps_binary_bindings(): void
