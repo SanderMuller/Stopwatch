@@ -68,6 +68,35 @@ final class StopwatchTest extends TestCase
         self::assertArrayHasKey('timeSinceLastCheckpointMs', $data['checkpoints'][0]);
     }
 
+    public function test_to_array_checkpoint_has_exactly_the_public_keys_in_order(): void
+    {
+        $stopwatch = Stopwatch::new(clock: new FakeClock());
+        $stopwatch->checkpoint('A1');
+
+        $checkpoint = $stopwatch->toArray()['checkpoints'][0];
+
+        self::assertSame([
+            'label',
+            'time',
+            'metadata',
+            'totalTimeElapsedMs',
+            'totalTimeElapsedFormatted',
+            'timeSinceLastCheckpointMs',
+            'timeSinceLastCheckpointFormatted',
+            'queryCount',
+            'queryTimeMs',
+            'memoryUsage',
+            'memoryDelta',
+            'memoryPeak',
+            'httpCount',
+            'httpTimeMs',
+            'httpCalls',
+            'queryCalls',
+            'probe',
+            'location',
+        ], array_keys($checkpoint));
+    }
+
     public function test_multiple_checkpoints_are_listed_correctly(): void
     {
         $stopwatch = Stopwatch::new(clock: new FakeClock());
