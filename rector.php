@@ -1,11 +1,8 @@
 <?php declare(strict_types=1);
 
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
-use Rector\CodingStyle\Rector\PostInc\PostIncDecToPreIncDecRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\PropertyProperty\RemoveNullPropertyInitializationRector;
-use Rector\Naming\Rector\Class_\RenamePropertyToMatchTypeRector;
-use Rector\Naming\Rector\ClassMethod\RenameParamToMatchTypeRector;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php74\Rector\Closure\ClosureToArrowFunctionRector;
 use Rector\Php84\Rector\Param\ExplicitNullableParamTypeRector;
@@ -30,10 +27,7 @@ return RectorConfig::configure()
         // Ties every src class docblock to a test class name; churns on rename.
         AddSeeTestAnnotationRector::class,
         ClosureToArrowFunctionRector::class,
-        PostIncDecToPreIncDecRector::class,
         RemoveNullPropertyInitializationRector::class,
-        RenameParamToMatchTypeRector::class,
-        RenamePropertyToMatchTypeRector::class,
         // Debugbar's class names stay strings on purpose: only one of the two
         // namespaces exists in any given install, so neither may be a hard
         // `::class` reference.
