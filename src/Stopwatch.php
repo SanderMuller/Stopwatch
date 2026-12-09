@@ -598,16 +598,19 @@ final class Stopwatch implements Arrayable, Htmlable, Jsonable, Stringable
             return;
         }
 
+        // QueryExecuted allows a null time. A query without one counts as 0 ms.
+        $durationMs = $query->time ?? 0.0;
+
         $this->queryCount++;
-        $this->queryDurationMs += $query->time;
+        $this->queryDurationMs += $durationMs;
         $this->totalQueryCount++;
-        $this->totalQueryDurationMs += $query->time;
+        $this->totalQueryDurationMs += $durationMs;
 
         if (count($this->queryCalls) < self::QUERY_CALL_DETAIL_CAP) {
             $this->queryCalls[] = [
                 'sql' => $query->sql,
                 'bindings' => $query->connection->prepareBindings($query->bindings),
-                'durationMs' => $query->time,
+                'durationMs' => $durationMs,
             ];
         }
     }

@@ -3,6 +3,7 @@
 namespace SanderMuller\Stopwatch\Tests;
 
 use GuzzleHttp\Psr7\Request;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Events\ConnectionFailed;
 use Illuminate\Http\Client\Events\RequestSending;
@@ -30,6 +31,20 @@ final class StopwatchTrackingTest extends TestCase
         self::assertSame(2, $data['checkpoints'][0]['queryCount']);
         self::assertIsFloat($data['checkpoints'][0]['queryTimeMs']);
         self::assertSame(1, $data['checkpoints'][1]['queryCount']);
+    }
+
+    public function test_query_without_a_time_counts_as_zero_milliseconds(): void
+    {
+        stopwatch()->withQueryTracking()->start();
+
+        event(new QueryExecuted('SELECT 1', [], null, DB::connection()));
+        stopwatch()->checkpoint('After untimed query');
+
+        $checkpoint = stopwatch()->toArray()['checkpoints'][0];
+
+        self::assertSame(1, $checkpoint['queryCount']);
+        self::assertSame(0.0, $checkpoint['queryTimeMs']);
+        self::assertSame(0.0, $checkpoint['queryCalls'][0]['durationMs']);
     }
 
     public function test_with_query_tracking_captures_per_query_sql_and_bindings(): void
