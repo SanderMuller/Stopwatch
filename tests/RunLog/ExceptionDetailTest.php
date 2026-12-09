@@ -161,6 +161,8 @@ final class ExceptionDetailTest extends TestCase
     public function test_args_never_persisted_in_frames(): void
     {
         $exception = $this->throwWithArgsInScope('secret-arg-value', ['nested' => 'data']);
+        self::assertArrayHasKey('args', $exception->getTrace()[0], 'The raw trace has no args: set zend.exception_ignore_args=0 (phpunit.xml), or this test proves nothing.');
+
         $data = (new ExceptionDetail(traceFrames: 20))->build($exception);
 
         foreach ($data['frames'] as $frame) {
@@ -168,7 +170,7 @@ final class ExceptionDetailTest extends TestCase
         }
 
         // Defensive: stringify the whole shape and check the secret never leaks.
-        $serialised = (string) json_encode($data);
+        $serialised = json_encode($data, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('secret-arg-value', $serialised);
     }
 

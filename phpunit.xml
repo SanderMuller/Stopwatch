@@ -21,5 +21,6 @@
     </source>
     <php>
         <ini name="date.timezone" value="UTC"/>
+        <ini name="zend.exception_ignore_args" value="0"/>
     </php>
 </phpunit>
