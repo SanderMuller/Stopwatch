@@ -1,11 +1,8 @@
-# Tag-pinned (not SHA-pinned) GitHub Actions is this project's deliberate,
-# repo-wide convention — every workflow under .github/workflows/ pins a
-# release tag: the major-version tag where the action publishes one, and the
-# full version where it does not (zizmor-action has no v0 tag). Disable rather
-# than list per-file ignores, since every workflow follows the same pattern.
+# Every action is pinned to a full commit SHA, with its release in a comment
+# that Dependabot keeps up to date. The repository setting "Require actions to
+# be pinned to a full-length commit SHA" rejects a tag, and zizmor's
+# unpinned-uses rule reports one.
 rules:
-  unpinned-uses:
-    disable: true
   # update-changelog.yml needs persist-credentials (the default) so
   # git-auto-commit-action can push the CHANGELOG commit with the
   # checkout's stored credential — this is deliberate, not an oversight.
