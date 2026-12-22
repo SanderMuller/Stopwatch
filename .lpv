@@ -28,6 +28,7 @@ docs
 index.php
 phpstan-baseline.neon
 phpstan.neon.dist
+phpstan.php
 phpunit.xml
 pint.json
 rector.php
