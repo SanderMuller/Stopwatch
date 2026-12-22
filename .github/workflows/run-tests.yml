@@ -45,8 +45,8 @@ jobs:
           - { php: '8.5', laravel: '12.*', testbench: '10.*', stability: prefer-stable }
           - { php: '8.5', laravel: '13.*', testbench: '11.*', stability: prefer-lowest }
           - { php: '8.5', laravel: '13.*', testbench: '11.*', stability: prefer-stable }
-          - { php: '8.6', laravel: '12.*', testbench: '10.*', stability: prefer-lowest }
-          - { php: '8.6', laravel: '12.*', testbench: '10.*', stability: prefer-stable }
+          # PHP 8.6 runs on Laravel 13 only: Laravel 12 raises a PHP 8.6 deprecation in
+          # its container, and this suite fails on deprecations.
           - { php: '8.6', laravel: '13.*', testbench: '11.*', stability: prefer-lowest }
           - { php: '8.6', laravel: '13.*', testbench: '11.*', stability: prefer-stable }
 
