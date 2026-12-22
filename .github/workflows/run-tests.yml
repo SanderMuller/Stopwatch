@@ -35,12 +35,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # One cell per PHP minor in require.php (^8.3) and per Laravel major, at
+          # One cell per PHP minor in require.php (^8.4) and per Laravel major, at
           # the lowest and newest versions. Change the cells when those ranges change.
-          - { php: '8.3', laravel: '12.*', testbench: '10.*', stability: prefer-lowest }
-          - { php: '8.3', laravel: '12.*', testbench: '10.*', stability: prefer-stable }
-          - { php: '8.3', laravel: '13.*', testbench: '11.*', stability: prefer-lowest }
-          - { php: '8.3', laravel: '13.*', testbench: '11.*', stability: prefer-stable }
           - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-lowest }
           - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-stable }
           - { php: '8.4', laravel: '13.*', testbench: '11.*', stability: prefer-lowest }
