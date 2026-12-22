@@ -11,7 +11,7 @@ A lightweight profiler for PHP and Laravel. Add checkpoints, measure closures, t
 
 It also works as a debugger you read afterwards: with `STOPWATCH_DEBUG=true`, `stopwatch()->probe('label', [...])` calls are written to disk as they happen, and `php artisan stopwatch:runs:show latest` shows their values in execution order. An AI agent can run that loop on its own.
 
-**PHP 8.3+ · Laravel 12.x / 13.x**
+**PHP 8.4+ · Laravel 12.x / 13.x**
 
 ## Installation
 

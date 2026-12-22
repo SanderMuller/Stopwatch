@@ -28,6 +28,7 @@ composer.lock export-ignore
 GEMINI.md export-ignore
 phpstan-baseline.neon export-ignore
 phpstan.neon.dist export-ignore
+phpstan.php export-ignore
 phpunit.xml export-ignore
 pint.json export-ignore
 rector.php export-ignore
